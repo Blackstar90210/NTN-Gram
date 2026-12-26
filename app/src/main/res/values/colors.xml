@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colori dei widget: gli stessi grigi di sistema dei widget di Nothing OS, che con il tema "Dinamico"
+     prendono da soli il colore scelto. Chiari di giorno, scuri di notte. -->
+<resources>
+    <color name="widget_bg">@android:color/system_neutral1_50</color>
+    <color name="widget_text">@android:color/system_neutral1_900</color>
+    <color name="widget_text_secondary">@android:color/system_neutral1_600</color>
+    <color name="widget_chip">#14000000</color>
+    <!-- Tema "Traslucido": il velo di Nothing OS, bianco o nero al 40%, sopra lo sfondo del telefono. -->
+    <color name="widget_veil">#66FFFFFF</color>
+    <!-- Rosso Nothing: widget Silenzia attivo. -->
+    <color name="widget_red">#FFD71921</color>
+</resources>

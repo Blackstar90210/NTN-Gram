@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Una chat d'esempio con messaggi da leggere: stesse misure del puntino di Widgets.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="56dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <path
+        android:fillColor="#FF3C3C40"
+        android:pathData="M0,28a28,28 0 1,0 56,0a28,28 0 1,0 -56,0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21.5,22a6.5,6.5 0 1,0 13,0a6.5,6.5 0 1,0 -13,0zM15,40.5c0,-6 6,-8.5 13,-8.5s13,2.5 13,8.5z" />
+    <path
+        android:fillColor="@color/widget_bg"
+        android:pathData="M37.74,8.74a9.52,9.52 0 1,0 19.04,0a9.52,9.52 0 1,0 -19.04,0z" />
+    <path
+        android:fillColor="@color/widget_text"
+        android:pathData="M39.98,8.74a7.28,7.28 0 1,0 14.56,0a7.28,7.28 0 1,0 -14.56,0z" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Un 3 a puntini (DotFont), solo per l'anteprima nel menù dei widget: sulla Home c'è il numero vero. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="26dp"
+    android:height="36dp"
+    android:viewportWidth="50"
+    android:viewportHeight="70">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.2,5a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM11.2,5a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM21.2,5a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM31.2,5a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM41.2,5a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM31.2,15a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM21.2,25a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM31.2,35a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM41.2,45a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM1.2,55a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM41.2,55a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM11.2,65a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM21.2,65a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0zM31.2,65a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0z" />
+</vector>

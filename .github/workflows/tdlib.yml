@@ -1,0 +1,71 @@
+name: TDLib
+
+# Compila TDLib per Android con gli script ufficiali (td/example/android),
+# alla versione scritta in tdlib.version, e la mette tra le release come
+# tdlib-<commit>. La build dell'APK la scarica da lì. Si avvia a mano
+# (Actions > TDLib > Run workflow) quando si cambia tdlib.version.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tdlib:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      # NDK 28: librerie allineate a pagine da 16 KB, richieste da Android 15 in poi.
+      NDK_VERSION: "28.2.13676358"
+      # OpenSSL 3.5 è la serie a lungo supporto (fino ad aprile 2030). Lo script di
+      # TDLib, da solo, prende la 1.1.1w, non più supportata da settembre 2023.
+      OPENSSL_TAG: "openssl-3.5.10"
+      CMAKE_BUILD_PARALLEL_LEVEL: "4"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Leggi la versione di TDLib
+        run: echo "TDLIB_COMMIT=$(tr -d '[:space:]' < tdlib.version)" >> "$GITHUB_ENV"
+
+      - name: Installa gli strumenti
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq gperf php-cli
+
+      - name: Scarica TDLib
+        run: |
+          git clone https://github.com/tdlib/td.git "$RUNNER_TEMP/td"
+          git -C "$RUNNER_TEMP/td" checkout "$TDLIB_COMMIT"
+
+      # Dal 24/11/2026 TDLib chiede il collegamento "full LTO": il computer di GitHub
+      # finisce la memoria e la compilazione si interrompe. Si resta su "thin", come prima.
+      # OpenSSL serve solo per arm64-v8a. I grep fermano tutto se gli script cambiano.
+      - name: Adatta gli script al computer di GitHub
+        working-directory: ${{ runner.temp }}/td/example/android
+        run: |
+          grep -q -- '-flto -Oz' CMakeLists.txt
+          sed -i 's/-flto -Oz/-flto=thin -Oz/' CMakeLists.txt
+          grep -q '^for ABI in arm64-v8a armeabi-v7a x86_64 x86 ; do$' build-openssl.sh
+          sed -i 's/^for ABI in arm64-v8a armeabi-v7a x86_64 x86 ; do$/for ABI in arm64-v8a ; do/' build-openssl.sh
+          git diff --stat
+
+      - name: Scarica SDK e NDK
+        working-directory: ${{ runner.temp }}/td/example/android
+        run: ./fetch-sdk.sh SDK "$NDK_VERSION"
+
+      - name: Compila OpenSSL
+        working-directory: ${{ runner.temp }}/td/example/android
+        run: ./build-openssl.sh SDK "$NDK_VERSION" openssl "$OPENSSL_TAG"
+
+      - name: Compila TDLib (solo arm64-v8a, il processore del Phone (3))
+        working-directory: ${{ runner.temp }}/td/example/android
+        run: ./build-tdlib.sh SDK "$NDK_VERSION" openssl c++_static Java 21 arm64-v8a
+
+      - name: Pubblica TDLib tra le release del repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "tdlib-${TDLIB_COMMIT:0:12}" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "tdlib-${TDLIB_COMMIT:0:12}" "$RUNNER_TEMP/td/example/android/tdlib/tdlib.zip" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "TDLib ${TDLIB_COMMIT:0:12}" \
+            --notes "TDLib compilata per Android (arm64-v8a) dal commit tdlib/td@${TDLIB_COMMIT}, con ${OPENSSL_TAG}. Serve alla build dell'APK."

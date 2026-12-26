@@ -1,0 +1,28 @@
+build/
+.gradle/
+.kotlin/
+.idea/
+local.properties
+*.apk
+*.aab
+
+# TDLib compilata: arriva dalle release del repository
+tdlib/vendor/
+
+# Kit Glyph Matrix di Nothing: lo scarica la compilazione su GitHub
+app/libs/
+
+# Segreti: non entrano mai nel repository
+*.p12
+*.jks
+*.keystore
+api_keys.json
+secrets.properties
+.env*
+
+# Dati di Firebase: arrivano dai segreti di GitHub
+app/google-services.json
+
+# llama.cpp e build nativa: lo scarica la compilazione
+cohere/vendor/
+cohere/.cxx/

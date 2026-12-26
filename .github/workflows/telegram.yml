@@ -1,0 +1,138 @@
+name: Annuncio su Telegram
+
+# Quando esce una release vera (non pre-release), il bot la annuncia nel canale
+# in italiano e in inglese. Dalle note prende il primo paragrafo italiano e il
+# primo dopo il titolo "## English". Il codice del bot è il segreto
+# TELEGRAM_BOT_TOKEN del repository.
+#
+# Avvio a mano (Actions > Annuncio su Telegram > Run workflow):
+#   controlla  verifica bot e canale, non scrive niente
+#   prova      manda l'annuncio a una chat di prova
+#   pubblica   rimanda al canale vero l'annuncio di una release
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      azione:
+        description: Cosa fare
+        type: choice
+        options: [controlla, prova, pubblica]
+        default: controlla
+      tag:
+        description: Tag della release (vuoto = testo di esempio, solo per la prova)
+        required: false
+      chat_prova:
+        description: Canale di prova (@nome o numero -100...)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  annuncio:
+    # Vale solo nel repository pubblico.
+    if: github.repository == 'Blackstar90210/NTN-Gram'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Manda l'annuncio
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          CANALE: "@ntngram"
+          AZIONE: ${{ inputs.azione }}
+          TAG: ${{ inputs.tag }}
+          CHAT_PROVA: ${{ inputs.chat_prova }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys, urllib.error, urllib.request
+
+          env = os.environ
+          token = env.get("TELEGRAM_BOT_TOKEN", "").strip()
+          canale = env["CANALE"]
+          azione = env.get("AZIONE") or "release"
+
+          def fine(messaggio):
+              sys.exit("ERRORE: " + messaggio)
+
+          def telegram(metodo, **dati):
+              richiesta = urllib.request.Request(
+                  f"https://api.telegram.org/bot{token}/{metodo}",
+                  data=json.dumps(dati).encode(),
+                  headers={"Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(richiesta, timeout=30) as risposta:
+                      return json.load(risposta)["result"]
+              except urllib.error.HTTPError as errore:
+                  fine(f"Telegram ha rifiutato {metodo}: {json.load(errore).get('description')}")
+
+          def semplice(testo):
+              testo = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", testo)
+              return testo.replace("**", "").replace("`", "").strip()
+
+          def primo_paragrafo(testo):
+              for blocco in re.split(r"\n\s*\n", testo):
+                  blocco = blocco.strip()
+                  # Salta titoli, righe HTML, separatori e il rimando all'inglese.
+                  if not blocco or blocco.startswith(("#", "<", "---")):
+                      continue
+                  if "](#english)" in blocco:
+                      continue
+                  return semplice(blocco)
+              return ""
+
+          def annuncio(release):
+              note = (release.get("body") or "").replace("\r", "")
+              note = re.sub(r"<!--.*?-->", "", note, flags=re.S)
+              parti = re.split(r"(?m)^##\s+English\s*$", note, maxsplit=1)
+              italiano = primo_paragrafo(parti[0])
+              inglese = primo_paragrafo(parti[1]) if len(parti) == 2 else ""
+              if not italiano or not inglese:
+                  fine("nelle note manca il testo italiano o la sezione '## English'. Non ho mandato niente.")
+              titolo = (release.get("name") or release["tag_name"]).split(":")[0].strip()
+              link = release["html_url"]
+              testo = f"{titolo}\n\n🇮🇹 {italiano}\n\n🇬🇧 {inglese}"
+              coda = f"\n\nScarica · Download: {link}"
+              # Limite di Telegram: 4096 caratteri (le emoji ne contano due).
+              while len((testo + coda).encode("utf-16-le")) // 2 > 4096:
+                  testo = testo[:-20].rstrip() + "…"
+              return testo + coda
+
+          if not token:
+              fine("manca il segreto TELEGRAM_BOT_TOKEN.")
+
+          if azione == "controlla":
+              bot = telegram("getMe")
+              chat = telegram("getChat", chat_id=canale)
+              membro = telegram("getChatMember", chat_id=canale, user_id=bot["id"])
+              if membro["status"] != "administrator" or not membro.get("can_post_messages"):
+                  fine(f"@{bot['username']} non può pubblicare in {canale}.")
+              print(f"Tutto a posto: @{bot['username']} può pubblicare in {chat['title']} ({canale}).")
+              sys.exit()
+
+          tag = env.get("TAG", "").strip()
+          if azione == "release":
+              with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as evento:
+                  release = json.load(evento)["release"]
+          elif tag:
+              release = json.loads(subprocess.check_output(
+                  ["gh", "api", f"repos/{env['GITHUB_REPOSITORY']}/releases/tags/{tag}"]))
+              if azione == "pubblica" and (release["prerelease"] or release["draft"]):
+                  fine(f"{tag} è una bozza o una pre-release: non va nel canale.")
+          elif azione == "prova":
+              release = {
+                  "name": "NTN-Gram 0.0.0: Prova", "tag_name": "prova",
+                  "html_url": f"https://github.com/{env['GITHUB_REPOSITORY']}/releases",
+                  "body": "Questo è un messaggio di prova.\n\n## English\n\nThis is a test message."}
+          else:
+              fine("per pubblicare serve il tag della release.")
+
+          destinazione = canale
+          if azione == "prova":
+              destinazione = env.get("CHAT_PROVA", "").strip()
+              if not destinazione or destinazione.lower() == canale.lower():
+                  fine("per la prova serve un canale diverso da quello vero.")
+
+          telegram("sendMessage", chat_id=destinazione, text=annuncio(release))
+          print("Annuncio mandato.")
+          PY

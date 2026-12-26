@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>NTN-Gram 1.0 · immagini</title>
+<style>
+@font-face{font-family:Geist;src:url(../../../designsystem/src/main/res/font/geist.ttf);font-weight:100 900}
+@font-face{font-family:Gelasio;src:url(../../../designsystem/src/main/res/font/gelasio_medium.ttf)}
+@font-face{font-family:Doto;src:url(../../../designsystem/src/main/res/font/doto_black.ttf)}
+/* Colori di designsystem/Colors.kt */
+.scuro{--bg:#000;--surf:#1B1B1B;--raised:#303030;--text:#F1F1F1;--text2:#9A9A9A;--inv:#F1F1F1;--onInv:#000;--onInv2:#5E5E5E;
+  --avatar:#303030;--idle:#A3A3A3;--navSide:#303030;--navSel:#1B1B1B;--quote:#303030;--menu:#121212;--btn:#292929;
+  --wbg:#1E1E20;--wtext:#fff;--wtext2:#8E8E93;--cornice:#262626}
+.chiaro{--bg:#F1F1F1;--surf:#fff;--raised:#E2E2E2;--text:#1B1B1B;--text2:#636363;--inv:#1B1B1B;--onInv:#fff;--onInv2:#A3A3A3;
+  --avatar:#F1F1F1;--idle:#5E5E5E;--navSide:#fff;--navSel:#fff;--quote:#F1F1F1;--menu:#FCFCFC;--btn:#F2F2F2;
+  --wbg:#F2F2F4;--wtext:#000;--wtext2:#6E6E73;--cornice:#fff}
+body{margin:0;background:#808080}
+*{box-sizing:border-box}
+.c{display:flex;align-items:center;justify-content:center}
+.lab{font-size:12px;line-height:16px;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+
+/* Tavole */
+.poster{position:relative;overflow:hidden;background:var(--bg);color:var(--text);font-family:Geist,sans-serif;width:1080px;height:1350px}
+.poster.largo{width:1600px;height:900px}
+.testa{position:absolute;left:72px;right:72px;top:72px;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:500;letter-spacing:.14em}
+.testa i{font:normal 32px Doto;letter-spacing:0}
+.poster h1{position:absolute;left:70px;right:60px;top:138px;margin:0;font:normal 76px/1.06 Gelasio;letter-spacing:-.01em}
+.poster p.s{position:absolute;left:72px;right:72px;margin:0;font-size:28px;line-height:1.35;color:var(--text2)}
+.punto{display:inline-block;width:14px;height:14px;border-radius:7px;background:#D71921;margin-right:14px;vertical-align:middle}
+
+/* Telefono */
+.tel{position:absolute;transform-origin:0 0;border-radius:46px;box-shadow:0 0 0 10px var(--cornice),0 30px 80px #0003}
+.sch{width:420px;height:933px;position:relative;overflow:hidden;background:var(--bg);border-radius:36px}
+.av{flex-shrink:0;width:48px;height:48px;border-radius:50%;background:var(--avatar);font:22px Doto;overflow:hidden}
+.av svg{width:100%;height:100%;display:block}
+.i48{width:48px;height:48px;border-radius:24px;flex-shrink:0}
+
+/* Lista chat */
+.pag{padding:80px 16px 0}
+.cima{display:flex;justify-content:space-between;align-items:flex-start;padding-right:4px}
+.cima h3{margin:0;padding:0 16px;font:normal 32px/38px Gelasio;color:var(--text2)}
+.cima h3 b{font-weight:400;color:var(--text);white-space:nowrap}
+.chips{display:flex;gap:8px;margin-top:24px;white-space:nowrap}
+.chip{height:36px;padding:0 16px;border-radius:18px;background:var(--raised);color:var(--idle);font-size:16px;flex-shrink:0}
+.chip.sel{background:#fff;color:#1B1B1B}
+.chip sup{font-size:11px;font-weight:500;margin-left:3px}
+.sez{padding:24px 16px 8px}
+.gr{display:flex;flex-direction:column;gap:2px}
+.gr>*{background:var(--surf);border-radius:4px}
+.gr>:first-child{border-top-left-radius:16px;border-top-right-radius:16px}
+.gr>:last-child{border-bottom-left-radius:16px;border-bottom-right-radius:16px}
+.riga{display:flex;align-items:center;gap:14px;padding:12px 16px}
+.riga .co{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.riga .r{display:flex;align-items:center;gap:6px}
+.riga .r>:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nome{font-size:16px;line-height:22px}.pre{font-size:14px;line-height:20px;color:var(--text2)}
+.ora{font-size:12px;color:var(--text2)}.ora.v{color:var(--text)}
+.bdg{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--inv);color:var(--onInv);font-size:12px;font-weight:600}
+.bdg.m{background:var(--raised);color:var(--idle)}.bdg.at{background:#D71921;color:#fff;padding:0}
+.arch{margin-top:24px;border-radius:16px;background:var(--surf);padding:14px 12px 14px 16px;display:flex;align-items:center;font-size:16px}
+.arch span{margin-left:auto;font-size:14px;color:var(--text2);margin-right:4px}
+.sfuma{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(transparent,var(--bg) 78%)}
+.barra{position:absolute;left:16px;right:16px;bottom:28px;display:flex;gap:8px}
+.lato{width:56px;height:56px;border-radius:28px;background:var(--navSide);font:24px Doto;flex-shrink:0}
+.pil{flex:1;height:56px;border-radius:28px;background:var(--raised);padding:4px;display:flex;color:var(--idle)}
+.pil>div{width:48px;height:48px;flex-shrink:0}
+.pil>.on{flex:1;border-radius:24px;background:var(--navSel);color:var(--text);font-size:16px}
+
+/* Conversazione */
+.ct{padding:48px 12px 0;display:flex;align-items:center}
+.ct .n{flex:1;text-align:center;font-size:22px;line-height:28px}.ct small{display:block;font-size:12px;line-height:18px;color:var(--text2)}
+.ms{padding:8px 16px 0;display:flex;flex-direction:column}
+.gio{text-align:center;color:var(--text2);margin:14px 0 0}
+.rm{display:flex;margin-top:14px}.rm.p{margin-top:2px}.rm.io{justify-content:flex-end}
+.fu{max-width:364px;padding:10px 14px 8px;background:var(--surf);font-size:16px;line-height:22px}
+.io .fu{background:var(--inv);color:var(--onInv)}
+.fu .ora{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin-top:2px;font-size:11px}
+.io .ora{color:var(--onInv2)}
+.fu.fo{padding:4px 4px 6px}.fo .ora{padding-right:8px}.fo .did{padding:8px 10px 0}
+.mit{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);margin:14px 0 -10px 10px}
+.mit .av{width:20px;height:20px;font-size:11px}
+.rea{display:flex;gap:6px;margin-top:8px}
+.rea span{height:28px;padding:0 10px;border-radius:14px;background:var(--quote);font-size:14px;gap:4px}
+.rea i{font-style:normal;font-size:12px}
+.io .rea span{background:color-mix(in srgb,var(--onInv2) 25%,transparent)}
+.rea .mia{box-shadow:inset 0 0 0 1.5px currentColor}
+.lk{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--quote);display:flex;flex-direction:column;gap:2px;font-size:15px;line-height:20px}
+.lk .lab{font-size:11px}.lk small{font-size:13px;line-height:18px;color:var(--text2)}
+.alb{display:grid;grid-template-columns:177px 177px;grid-auto-rows:150px;gap:2px;border-radius:14px;overflow:hidden}
+.alb>div{position:relative;overflow:hidden}.alb svg.f{width:100%;height:100%;display:block}
+.alb .piu{position:absolute;inset:0;background:#0000008c;color:#fff;gap:10px;font:38px Doto}
+.stk{width:150px;height:150px;position:relative}.stk>svg{width:100%;height:100%}
+.stk span{position:absolute;right:0;bottom:0;background:#0009;color:#fff;font-size:11px;border-radius:10px;padding:2px 8px}
+.scr{position:absolute;left:12px;right:12px;bottom:28px;display:flex;gap:8px}
+.cam{flex:1;height:56px;border-radius:28px;background:var(--raised);display:flex;align-items:center;font-size:16px;color:var(--text2);padding-left:4px}
+.cam .i48{color:var(--text)}
+.mic{width:56px;height:56px;border-radius:28px;background:var(--inv);color:var(--onInv)}
+
+/* Vocali */
+.vo{display:flex;align-items:center}
+.pl{width:48px;height:48px;border-radius:24px;background:var(--text);color:var(--surf);flex-shrink:0}
+.io .pl{background:var(--onInv);color:var(--inv)}
+.ond{display:flex;align-items:center;gap:3px;height:32px;margin:0 10px 0 12px}
+.ond div{display:flex;flex-direction:column;gap:2px}.ond i{width:3px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--text2) 50%,transparent)}
+.ond .s i{background:var(--text)}.io .ond i{background:var(--onInv2)}.io .ond .s i{background:var(--onInv)}
+.dur{font-size:12px;color:var(--text2)}.io .dur{color:var(--onInv2)}
+.tr{font-size:14px;line-height:20px;margin-top:12px;max-width:290px}.tn{font-size:12px;line-height:18px;color:var(--text2);margin-top:4px}
+.bt{display:inline-block;margin-top:8px;padding:3px 12px;border-radius:12px;font-size:12px;background:color-mix(in srgb,var(--text2) 18%,transparent)}
+.vb{margin:44px 12px 0;height:56px;border-radius:28px;background:var(--raised);display:flex;align-items:center;padding:0 8px}
+.vb .pp{width:40px;height:40px;border-radius:20px;background:var(--inv);color:var(--onInv)}
+.vb .t{flex:1;padding-left:12px;font-size:16px;line-height:20px}.vb .t small{display:block;font-size:14px;color:var(--text2)}
+.vb .ve{padding:7px 14px;border-radius:18px;background:#fff;color:#1B1B1B;font-size:16px}
+
+/* Salvati */
+.scri{height:56px;border-radius:28px;background:var(--inv);color:var(--onInv);font-size:16px;font-weight:500;margin-top:24px}
+.box{background:var(--surf);border-radius:16px;margin-bottom:8px;padding:14px 16px;display:flex;gap:14px;align-items:center;font-size:16px;line-height:22px}
+.box .d{font-size:12px;line-height:18px;color:var(--text2);margin-top:4px}
+.box .q{width:48px;height:48px;border-radius:12px;background:var(--raised);flex-shrink:0}
+.box.fo{display:block;padding:0;overflow:hidden}.box.fo svg{display:block;width:100%;height:150px}.box.fo div.x{padding:12px 16px 14px}
+.velo{position:absolute;inset:0;background:#0009}
+.riq{position:absolute;left:11px;right:11px;top:50%;transform:translateY(-50%);background:var(--menu);border-radius:32px;padding:16px}
+.riq .ti{font:24px/30px Gelasio;text-align:center;margin:8px 0 16px}
+.nota{background:var(--raised);border-radius:24px;padding:16px 20px;min-height:120px;font-size:16px;line-height:23px}
+.mini{display:flex;gap:8px;margin-top:12px}.mini>div{position:relative;width:84px;height:84px;border-radius:16px;overflow:hidden;background:var(--btn)}
+.mini svg.f{width:100%;height:100%;display:block}
+.mini .k{position:absolute;right:5px;top:5px;width:26px;height:26px;border-radius:13px;background:#000b;color:#fff}
+.mini .du{position:absolute;left:6px;bottom:6px;background:#000b;color:#fff;font-size:11px;border-radius:9px;padding:2px 7px}
+.ann{height:56px;color:var(--text2);font-size:16px;margin-bottom:-8px}
+
+/* Pannello sticker */
+.pan{position:absolute;left:0;right:0;bottom:0;height:500px;background:var(--surf);border-radius:28px 28px 0 0;overflow:hidden}
+.man{width:36px;height:4px;border-radius:2px;background:var(--idle);opacity:.5;margin:10px auto 12px}
+.src{margin:0 16px 10px;height:48px;border-radius:24px;background:var(--raised);padding:0 20px;display:flex;align-items:center;color:var(--text2);font-size:16px}
+.tabs{display:flex;gap:4px;padding:0 16px}.tabs>div{width:48px;height:48px;border-radius:24px;color:var(--idle)}
+.tabs svg{width:30px;height:30px}.tabs>.ic svg{width:22px;height:22px}.tabs>.sel{background:var(--inv);color:var(--onInv)}
+.gs{display:grid;grid-template-columns:repeat(4,1fr);padding:0 16px}.gs>div{height:94px}.gs svg{width:76px;height:76px}
+
+/* Schermata Home con i widget */
+.home{padding:40px 16px 0}
+.home .st{display:flex;justify-content:space-between;font-size:14px;padding:0 14px}
+.oro{font:80px/1 Doto;margin:30px 0 0 12px}.dat{margin:8px 0 36px 14px;font-size:16px;color:var(--text2)}
+.wg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.w{background:var(--wbg);color:var(--wtext);border-radius:19px;height:94px;padding:14px 16px;position:relative}
+.scuro .w{--wbg:#1E1E20}.chiaro .home .w{background:#fff}
+.w2{grid-column:span 2}.w4{grid-column:span 4}
+.w .l{font-size:10px;letter-spacing:.12em}.w .num{font:44px/1 Doto;margin-top:8px}
+.w .de{position:absolute;right:16px;bottom:14px;font-size:13px;color:var(--wtext2)}
+.w .chp{padding:6px 12px;border-radius:16px;background:color-mix(in srgb,var(--wtext) 12%,transparent);font-size:13px}
+.w .mat{position:absolute;right:14px;bottom:14px;width:40px;height:40px;border-radius:20px;background:var(--wtext);color:var(--wbg)}
+.pf{display:flex;justify-content:space-between;align-items:center;padding:0 16px}
+.pf>div{position:relative;width:62px;height:62px}.pf .av{width:62px;height:62px}
+.pf u{position:absolute;right:-1px;top:-1px;width:18px;height:18px;border-radius:9px;background:var(--wtext);border:3px solid var(--wbg)}
+.chiaro .pf u{border-color:#fff}.pf u.r{background:#D71921}
+.dock{position:absolute;left:28px;right:28px;bottom:40px;display:flex;justify-content:space-between}
+.dock div{width:64px;height:64px;border-radius:32px;background:var(--surf)}.dock .ntn{background:#000;box-shadow:0 0 0 1px var(--raised)}
+
+.ntf{position:absolute;display:flex;align-items:center;gap:22px;padding:24px 30px 24px 24px;border-radius:36px;background:var(--surf);box-shadow:0 20px 60px #0004;font-size:28px;line-height:36px}
+.ntf .av{width:72px;height:72px}.ntf small{display:block;font-size:24px;color:var(--text2)}.ntf em{font-style:normal;font-size:20px;color:var(--text2);align-self:flex-start;margin-left:18px}
+/* Messaggi fissati e avvisi di servizio (PinnedViews.kt, ServiceLine) */
+.fis{margin:0 16px 8px;min-height:60px;border-radius:16px;background:var(--surf);display:flex;align-items:center;padding-left:16px}
+.fis .pu{width:20px;display:flex;flex-direction:column;align-items:center;gap:4px;margin-right:14px}
+.fis .pu i{width:6px;height:6px;border-radius:3px;background:var(--raised)}.fis .pu i:first-child{background:var(--text)}
+.fis .t{flex:1;font-size:15px;line-height:21px}.fis small{display:block;font-size:12px;line-height:17px;color:var(--text2)}
+.avv{text-align:center;font-size:12px;line-height:18px;color:var(--text2);padding:12px 24px 0}
+
+/* Gestiti (ManagedSection.kt, ManageScreen.kt) */
+.gm .riga{min-height:72px;padding:12px 18px}.gm .nome{font-size:17px;line-height:23px}.gm .pre{margin-top:2px}.gm .co{gap:0}
+.gq{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:20px}.gq>div{height:192px;background:var(--surf)}
+.gq .to{border-radius:50%;flex-direction:column;gap:10px}.gq .to b{font:46px/1 Doto}.gq .to.inv{background:var(--inv);color:var(--onInv)}
+.gq .qu{border-radius:16px;padding:18px 20px;position:relative;font-size:18px;line-height:24px}.gq .qu small{display:block;font-size:14px;line-height:20px;color:var(--text2)}
+.vis{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center}.vis .av{width:42px;height:42px;margin-left:-9px;box-shadow:0 0 0 2px var(--surf);font-size:18px}.vis .av:first-child{margin-left:0}
+.lp{position:absolute;left:0;right:0;bottom:18px;display:grid;grid-template-columns:repeat(5,10px);gap:8px;justify-content:center}.lp i{width:10px;height:10px;border-radius:5px;background:var(--idle);opacity:.35}.lp i.s{background:var(--text);opacity:1}
+.sw{width:52px;height:32px;border-radius:16px;background:var(--raised);position:relative;flex-shrink:0}.sw::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:12px;background:var(--surf)}
+.sw.on{background:var(--inv)}.sw.on::after{left:24px;background:var(--onInv)}
+
+/* Videomessaggio (NoteViews.kt) e foto da vedere una volta (SecretMediaViews.kt, SendPreview.kt) */
+.vm{width:216px;height:216px;position:relative;margin-top:14px}.vm .vi{position:absolute;inset:10px;border-radius:50%;overflow:hidden}.vm .vi svg{width:100%;height:100%;display:block}
+.vm>svg{position:absolute;inset:0;color:var(--text)}.vm span{position:absolute;bottom:8px;background:#0009;color:#fff;font-size:11px;border-radius:10px;padding:3px 8px}
+.seg{width:240px;height:160px;border-radius:14px;overflow:hidden;position:relative;background:#000;color:#fff}.seg svg{position:absolute;inset:-30px;width:300px;height:220px;filter:blur(24px)}
+.seg .z{position:absolute;inset:0;background:#0000008c;flex-direction:column;gap:6px;text-align:center;padding:16px}.seg small{font-size:14px;line-height:20px;color:#ffffffbf}
+.ant{margin:6px 16px;height:520px;border-radius:16px;overflow:hidden;position:relative}.ant>svg{width:100%;height:100%;display:block}
+.ant .k{position:absolute;right:10px;top:10px;width:44px;height:44px;border-radius:22px;background:#0000008c;color:#fff}
+.min{display:flex;gap:8px;padding:6px 16px}.min>div{width:56px;height:56px;border-radius:10px;overflow:hidden}.min>div:first-child{border:2px solid var(--text)}.min svg.f{width:100%;height:100%;display:block}.min>.c{border-radius:28px;background:var(--raised)}
+.qo{margin:6px 16px 0;border-radius:16px;background:var(--surf);padding:10px 16px;display:flex;align-items:center;opacity:.45;font-size:16px;line-height:22px}.qo small{display:block;font-size:14px;line-height:20px;color:var(--text2)}
+.tmr{width:48px;height:48px;border-radius:24px;background:var(--inv);color:var(--onInv);margin:0 4px 0 auto;position:relative;font:900 17px Doto}.tmr svg{position:absolute;inset:0}
+
+/* Guida alle funzioni (Guide.kt) e pagina Feedback (FeedbackScreen.kt) */
+.luce{position:absolute;left:352px;top:80px;width:48px;height:48px;border-radius:24px;box-shadow:0 0 0 3px #D71921,0 0 0 1200px #0009}
+.gui{position:absolute;left:10px;right:10px;bottom:20px;border-radius:32px;background:var(--menu);padding:20px 20px 14px;font-size:17px;line-height:23px}
+.gui .pas{display:flex;align-items:center;gap:7px}.gui .pas i{width:8px;height:8px;border-radius:4px;background:var(--raised)}.gui .pas i.s{background:var(--text)}.gui .pas span{margin-left:auto;font-size:14px;color:var(--text2)}
+.gui h4{margin:14px 0 8px;font:400 26px/30px Gelasio}.gui p{margin:0;min-height:88px}
+.gui .cas{height:48px;display:flex;align-items:center;gap:10px}.gui .cas i{width:22px;height:22px;border-radius:6px;border:2px solid var(--text2)}
+.gui .pie{display:flex;justify-content:space-between;font-weight:500}.gui .pie div{height:48px;border-radius:24px;padding:0 17px}.gui .pie .s{background:var(--inv);color:var(--onInv)}
+.fb{padding:0 16px}.fb .lab.sez{padding:20px 16px 8px}.fb .cas{min-height:128px;border-radius:16px;background:var(--surf);padding:18px 20px;font-size:17px;line-height:23px}
+.fb .sot{padding:8px 16px 0;font-size:14px;line-height:19px;color:var(--text2);display:flex;gap:16px}.fb .sot span:first-child{flex:1}
+.fb .giu{position:absolute;left:16px;right:16px;bottom:20px}.fb .giu p{margin:0 16px 12px;font-size:14px;line-height:19px;color:var(--text2)}
+.fb .giu div{height:56px;border-radius:28px;background:var(--inv);color:var(--onInv);font-size:17px;font-weight:500}.fb .giu div+div{margin-top:8px;background:var(--raised);color:var(--text)}
+</style>
+</head>
+<body>
+<div id="tavola"></div>
+<script src="../../phone3.js"></script>
+<script>
+// Icone a tratto sottile
+const i = (d, s = 24, w = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+  matita: i('<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>', 22), chat: i('<path d="M4 5h16v11H9l-5 4z"/>', 22),
+  cont: i('<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/>', 22), salv: i('<path d="M6 4h12v16l-6-5-6 5z"/>', 22),
+  gest: i('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>', 22, 1.6), righe: i('<path d="M4 7h16M4 12h16M4 17h10"/>', 22, 1.6),
+  su: i('<path d="M12 20V4M6 10l6-6 6 6"/>'),
+  cerca: i('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/>'), dietro: i('<path d="M20 12H4M10 6l-6 6 6 6"/>'),
+  altro: '<svg width="24" height="24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>',
+  piu: i('<path d="M12 5v14M5 12h14"/>'), mic: i('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  fr: i('<path d="M9 6l6 6-6 6"/>', 20), x: i('<path d="M6 6l12 12M18 6L6 18"/>', 20), xs: i('<path d="M7 7l10 10M17 7L7 17"/>', 16),
+  file: i('<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>', 22), play: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>',
+  pausa: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+  letto: '<svg width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6.5l3 3 6-7M6 9.5l6-7"/></svg>',
+  ora: i('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), pref: i('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>'),
+  foto: i('<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="12" cy="12" r="3"/>'), cal: i('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')
+};
+// Forme a punti, con le misure di app/DownloadButton.kt: punto 3, passo 6
+const H3 = 6 * Math.sqrt(3) / 2;
+function punti(p, stile = '') {
+  const x0 = Math.min(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1]));
+  const w = Math.max(...p.map(q => q[0])) - x0 + 3, h = Math.max(...p.map(q => q[1])) - y0 + 3;
+  return `<svg width="${w}" height="${h}" fill="currentColor" style="${stile}">${p.map(([x, y]) => `<circle cx="${x - x0 + 1.5}" cy="${y - y0 + 1.5}" r="1.5"/>`).join('')}</svg>`;
+}
+const PLAY = []; for (let c = 0; c < 5; c++) for (let k = 0; k < 5 - c; k++) PLAY.push([c * H3, (k - (4 - c) / 2) * 6]);
+const dotPlay = punti(PLAY, 'margin-left:7px');
+const dotPiu = punti([[0, 0], [6, 0], [12, 0], [-6, 0], [-12, 0], [0, 6], [0, 12], [0, -6], [0, -12]]);
+const CAMPANA = 'M25.5,7.5 31.1,8.9 35.5,12 38.8,16.6 40.2,22.1 41,27.8 41.8,33.4 43.4,38.8 46.6,43.6 49.5,48.5 43.5,48.5 37.5,48.5 31.5,48.5 25.5,48.5 19.5,48.5 13.5,48.5 7.5,48.5 1.5,48.5 4.4,43.6 7.6,38.8 9.2,33.4 10,27.8 10.8,22.1 12.2,16.6 15.5,12 19.9,8.9 25.5,1.5 25.5,54.5'
+  .slice(1).split(' ').map(p => p.split(',').map(Number));
+const campana = `<svg width="56" height="58" viewBox="0 0 54 56" fill="currentColor">${CAMPANA.map(([x, y]) => `<circle cx="${x + 1.5}" cy="${y}" r="1.5"/>`).join('')}</svg>`;
+
+// Foto inventate: paesaggi e ritratti disegnati
+const F = {
+  tramonto: '<rect width="400" height="300" fill="#e9b48a"/><circle cx="285" cy="105" r="38" fill="#fff0d2"/><path d="M0 180L90 95L170 170L250 110L400 215V300H0Z" fill="#a5705f"/><path d="M0 230L120 165L230 230L330 185L400 230V300H0Z" fill="#6b4a54"/>',
+  lago: '<rect width="400" height="300" fill="#a9cbd8"/><path d="M0 165L120 84L232 165L312 114L400 165Z" fill="#5f7f78"/><rect y="165" width="400" height="135" fill="#3f6f86"/><path d="M60 200H180M220 230H350M90 260H200" stroke="#5f8ea3" stroke-width="5"/>',
+  bosco: '<rect width="400" height="300" fill="#d8dcc6"/><path d="M40 260L90 90L140 260ZM130 260L190 50L250 260ZM240 260L300 100L360 260Z" fill="#4d6b52"/><rect y="250" width="400" height="50" fill="#36493b"/>',
+  notte: '<rect width="400" height="300" fill="#2b3350"/><circle cx="110" cy="80" r="26" fill="#f0ead6"/><g fill="#fff"><circle cx="220" cy="50" r="3"/><circle cx="300" cy="90" r="3"/><circle cx="350" cy="40" r="2"/><circle cx="180" cy="110" r="2"/></g><path d="M0 220L110 140L210 220L300 160L400 225V300H0Z" fill="#171c30"/>'
+};
+const foto = n => `<svg class="f" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${F[n]}</svg>`;
+const viso = (sf, pe, ca, ve) => `<svg viewBox="0 0 48 48"><rect width="48" height="48" fill="${sf}"/><path d="M13 22Q12 8 24 8Q36 8 35 22V32H13Z" fill="${ca}"/><rect x="20" y="26" width="8" height="10" fill="${pe}"/><ellipse cx="24" cy="21" rx="8" ry="10" fill="${pe}"/><path d="M15 18Q17 10 25 11Q32 12 33 18Q26 17 22 14Q19 18 15 18Z" fill="${ca}"/><path d="M6 48Q8 34 24 34Q40 34 42 48Z" fill="${ve}"/></svg>`;
+const V = {
+  giulia: viso('#c9b8a6', '#eec7a6', '#5a3726', '#8a4b4b'), marco: viso('#9fb0b8', '#d9a57f', '#2b2320', '#37505c'),
+  sara: viso('#b9b3c9', '#f0cfb2', '#b0713a', '#57507a'), nonna: viso('#c5c9b4', '#ecc9ae', '#d8d8d8', '#6d7a54'),
+  notte: foto('notte').replace('class="f" ', ''), gruppo: foto('tramonto').replace('class="f" ', ''), redazione: foto('lago').replace('class="f" ', '')
+};
+const av = (chi, l) => `<div class="av c">${V[chi] || l || chi}</div>`;
+
+// Pezzi della lista
+const riga = ([chi, nome, pre, ora, non, tipo]) => `<div class="riga">${av(chi, chi)}<div class="co"><div class="r"><span class="nome">${nome}</span><span class="ora${non && tipo !== 'm' ? ' v' : ''}">${ora}</span></div>
+  <div class="r"><span class="pre">${pre}</span>${tipo === '@' ? '<span class="bdg at c">@</span>' : ''}${non ? `<span class="bdg c${tipo === 'm' ? ' m' : ''}">${non}</span>` : ''}</div></div></div>`;
+const gruppo = r => `<div class="gr">${r.map(riga).join('')}</div>`;
+const barra = sel => `<div class="sfuma"></div><div class="barra"><div class="lato c">L</div><div class="pil">${[['chat', 'Chat'], ['cont', 'Contatti'], ['salv', 'Salvati'], ['gest', 'Gestiti']].map(([k, n]) => `<div class="c${n === sel ? ' on' : ''}">${n === sel ? n : I[k]}</div>`).join('')}</div><div class="lato c">${I.cerca}</div></div>`;
+const cima = (t, ic) => `<div class="cima"><h3>${t}</h3><div class="i48 c" style="background:var(--raised)">${ic}</div></div>`;
+const lista = `<div class="pag">${cima('Hai <b>3 chat</b> da leggere.', I.matita)}
+  <div class="chips"><div class="chip sel c">Tutte</div><div class="chip c">Personali<sup>1</sup></div><div class="chip c">Gruppi<sup>2</sup></div><div class="chip c">Canali</div></div>
+  <div class="arch">Archiviate<span>4</span>${I.fr}</div>
+  <div class="lab sez">Fissate</div>${gruppo([['giulia', 'Giulia', 'Allora ci vediamo alle 18.', '11:20', '1'], ['redazione', 'Lago, sabato', 'Marco: Porto io la griglia', '11:42', '3']])}
+  <div class="lab sez">Tutte le chat</div>${gruppo([['gruppo', 'Gruppo montagna', 'Sara: @Luca vieni domenica?', '10:58', '5', '@'], ['marco', 'Marco', 'Tu: Ti mando il link più tardi', 'ieri'], ['T', 'Tecnologia e dintorni', 'Le novità della settimana', 'mar', '24', 'm'], ['nonna', 'Nonna Pina', 'Vocale', 'lun']])}</div>${barra('Chat')}`;
+
+// Pezzi della conversazione. pos: s = da solo, p = primo, u = ultimo di una serie
+const raggio = (io, pos) => { const a = pos === 'u' ? 4 : 18, b = pos === 'p' ? 4 : 18; return io ? `18px ${a}px ${b}px 18px` : `${a}px 18px 18px ${b}px`; };
+const bolla = (io, pos, ora, corpo, cl = '') => `<div class="rm${io ? ' io' : ''}${pos === 'u' ? ' p' : ''}"><div class="fu ${cl}" style="border-radius:${raggio(io, pos)}">${corpo}<div class="ora">${ora}${io ? I.letto : ''}</div></div></div>`;
+const rea = (...r) => `<div class="rea">${r.map(([e, n, mia]) => `<span class="c${mia ? ' mia' : ''}">${e}<i>${n}</i></span>`).join('')}</div>`;
+const testata = (n, s) => `<div class="ct"><div class="i48 c">${I.dietro}</div><div class="n">${n}<small>${s}</small></div><div class="i48 c">${I.altro}</div></div>`;
+const scrivi = `<div class="scr"><div class="cam"><div class="i48 c">${I.piu}</div>Messaggio</div><div class="mic c">${I.mic}</div></div>`;
+// Fascia dei messaggi fissati e avvisi di servizio
+const fissato = (n, t) => `<div class="fis"><div class="pu">${'<i></i>'.repeat(n)}</div><div class="t"><small>Messaggio fissato · 1 di ${n}</small>${t}</div><div class="i48 c" style="margin-right:4px">${I.righe}</div></div>`;
+const avviso = t => `<div class="avv">${t}</div>`;
+const oggi = '<div class="lab gio">Oggi</div>';
+const ONDA = [1, 2, 3, 5, 4, 2, 3, 5, 6, 4, 3, 2, 4, 5, 3, 2, 1, 2, 4, 3, 2, 3, 2, 1];
+const vocale = (n, dur, suona) => `<div class="vo"><div class="pl c">${suona ? I.pausa : dotPlay}</div><div class="ond">${ONDA.map((h, k) => `<div class="${k < n ? 's' : ''}">${'<i></i>'.repeat(h)}</div>`).join('')}</div><span class="dur">${dur}</span></div>`;
+
+const chat = testata('Giulia', 'online') + `<div class="ms">${oggi}
+  ${bolla(0, 's', '10:41', 'Ci vediamo alle 18, va bene?')}
+  ${bolla(1, 's', '10:44', 'Passo a prendere il pane e arrivo.' + rea(['❤️', 1]))}
+  ${bolla(0, 'p', '11:02', 'Guarda che posto per domenica:')}
+  ${bolla(0, 'u', '11:02', `<div style="border-radius:14px;overflow:hidden;width:356px;height:236px">${foto('lago').replace('class="f"', 'width="356" height="236"')}</div><div class="did">Si arriva a piedi in un'ora</div>`, 'fo')}
+  ${bolla(1, 's', '11:05', 'Ci sto!')}</div>${scrivi}`;
+
+const album = testata('Gruppo montagna', '12 membri') + `<div class="ms">${oggi}
+  <div class="mit">${av('sara')}Sara</div>
+  ${bolla(0, 's', '18:20', `<div class="alb"><div>${foto('tramonto')}</div><div>${foto('bosco')}</div><div>${foto('lago')}</div><div>${foto('notte')}<div class="piu c">${dotPiu}3</div></div></div><div class="did">Due giorni bellissimi</div>`, 'fo')}
+  ${bolla(1, 's', '18:24', 'Che foto! La prossima volta ci sono.' + rea(['👍', 3], ['🔥', 1]))}
+  <div class="mit">${av('marco')}Marco</div>
+  ${bolla(0, 's', '18:31', 'Il percorso è questo:<div class="lk"><span class="lab">sentieri.example</span>Giro dei due laghi<small>9 km, 420 m di dislivello, adatto a tutti</small></div>')}</div>${scrivi}`;
+
+// Sticker di esempio, disegnati apposta
+const FO = { gatto: 'M22 46L20 16L40 28Q50 25 60 28L80 16L78 46Q84 86 50 86Q16 86 22 46Z', fant: 'M20 88V46Q20 14 50 14Q80 14 80 46V88L70 78L60 88L50 78L40 88L30 78Z',
+  stella: 'M50 10L62 36L90 40L69 59L75 88L50 73L25 88L31 59L10 40L38 36Z', cuore: 'M50 86Q8 56 14 34Q20 14 38 18Q47 20 50 30Q53 20 62 18Q80 14 86 34Q92 56 50 86Z',
+  goccia: 'M50 10Q82 48 78 66Q72 90 50 90Q28 90 22 66Q18 48 50 10Z', pane: 'M16 42Q14 18 50 18Q86 18 84 42Q83 50 78 52V84H22V52Q17 50 16 42Z' };
+const L = 'fill="none" stroke="#222" stroke-width="3.5" stroke-linecap="round"';
+const FA = { felice: `<circle cx="39" cy="52" r="4"/><circle cx="61" cy="52" r="4"/><path d="M41 63Q50 72 59 63" ${L}/>`, ride: `<path d="M34 53Q39 46 44 53M56 53Q61 46 66 53" ${L}/><path d="M40 61H60Q58 75 50 75Q42 75 40 61Z"/>`,
+  triste: `<circle cx="39" cy="53" r="4"/><circle cx="61" cy="53" r="4"/><path d="M42 69Q50 61 58 69" ${L}/>`, occhio: `<circle cx="39" cy="52" r="4"/><path d="M56 53H67M42 63Q50 71 58 63" ${L}/>`, stupito: '<circle cx="39" cy="50" r="5"/><circle cx="61" cy="50" r="5"/><ellipse cx="50" cy="67" rx="6" ry="7"/>' };
+const COL = { gatto: '#f4b860', fant: '#cfd8ea', stella: '#ffd84d', cuore: '#f2707a', goccia: '#7cc7f2', pane: '#d99a5b' };
+const S = (f, x) => `<svg viewBox="0 0 100 100"><path d="${FO[f]}" fill="#fff" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><path d="${FO[f]}" fill="${COL[f]}" stroke="#222" stroke-width="2" stroke-linejoin="round"/><g fill="#222">${FA[x]}</g></svg>`;
+const stk = (io, s, ora) => `<div class="rm${io ? ' io' : ''}"><div class="stk">${s}<span>${ora}</span></div></div>`;
+const griglia = a => `<div class="gs">${a.map(([f, x]) => `<div class="c">${S(f, x)}</div>`).join('')}</div>`;
+const sticker = testata('Giulia', 'online') + `<div class="ms">${bolla(0, 's', '20:14', 'Allora, pizza stasera?')}${stk(1, S('gatto', 'ride'), '20:15')}</div>
+  <div class="pan"><div class="man"></div><div class="src">Cerca con un'emoji o un nome</div>
+  <div class="tabs"><div class="c ic sel">${I.ora}</div><div class="c ic">${I.pref}</div>${['gatto', 'fant', 'stella', 'pane', 'goccia'].map(f => `<div class="c">${S(f, 'felice')}</div>`).join('')}</div>
+  <div class="lab sez" style="padding:14px 24px 4px">Recenti</div>${griglia([['gatto', 'ride'], ['cuore', 'felice'], ['fant', 'stupito'], ['stella', 'occhio'], ['goccia', 'triste'], ['pane', 'felice'], ['fant', 'ride'], ['gatto', 'occhio']])}
+  <div class="lab sez" style="padding:10px 24px 4px">Gatti arancioni</div>${griglia(Object.keys(FA).slice(0, 4).map(x => ['gatto', x]))}</div>`;
+
+const vocali = `<div class="vb"><div class="pp c">${I.pausa}</div><div class="t">Giulia<small>0:18 / 0:42</small></div><span class="ve">1,5×</span><div class="c" style="width:40px">${I.x}</div></div>
+  <div style="margin-top:-40px">${testata('Giulia', 'online')}</div><div class="ms">
+  ${bolla(0, 'p', '11:12', vocale(10, '0:18', 1) + '<div class="tr">Ho parlato con il rifugio: hanno posto per sabato. Partiamo presto, così arriviamo prima di pranzo.</div><div class="tn">Trascrizione automatica</div><span class="bt">Chiudi</span>')}
+  ${bolla(0, 'u', '11:14', vocale(0, '0:21') + '<div style="height:4px"></div><span class="bt">Trascrivi</span>')}
+  ${bolla(1, 's', '11:16', 'Ottimo, porto io la cartina.')}
+  ${bolla(1, 's', '11:17', vocale(0, '0:09') + '<div style="height:4px"></div><span class="bt">Trascrivi</span>')}</div>${scrivi}`;
+
+const argomenti = `<div style="padding:52px 0 0 12px"><div class="i48 c">${I.dietro}</div></div><div style="padding:16px 16px 0"><div style="padding:4px 16px"><div style="font:40px/44px Gelasio">Gruppo montagna</div><div class="pre">5 argomenti</div></div>
+  <div class="lab sez">Fissati</div>${gruppo([['G', 'Generale', 'Marco: Si parte alle 7', '11:40', '3']])}
+  <div class="lab sez">Argomenti</div>${gruppo([['P', 'Prossima gita', 'Sara: @Luca vieni domenica?', '10:58', '5', '@'], ['F', 'Foto', 'Tu: Ecco quelle di ieri', 'ieri'], ['A', 'Attrezzatura', 'Giulia: Consigli per gli scarponi?', 'ieri'], ['D', 'Due chiacchiere', 'Marco: 😂', 'lun', '24', 'm']])}</div>`;
+const reazioni = testata('Prossima gita', 'Gruppo montagna') + '<div style="height:8px"></div>' + fissato(3, 'Ritrovo alle 7 al parcheggio') + `<div class="ms">${oggi}${avviso('Argomento «Prossima gita» creato · Sara')}
+  <div class="mit">${av('sara')}Sara</div>
+  ${bolla(0, 'p', '10:56', 'Domenica si va al lago. Chi viene?' + rea(['👍', 4, 1], ['🔥', 2]))}${bolla(0, 'u', '10:58', '<b style="font-weight:600">@Luca</b> vieni domenica?')}
+  ${bolla(1, 's', '11:01', 'Ci sono, porto io la griglia.' + rea(['❤️', 3], ['😂', 1]))}
+  <div class="mit">${av('marco')}Marco</div>
+  ${bolla(0, 's', '11:06', 'Si parte alle 7 dal parcheggio.' + rea(['👀', 2], ['👍', 5, 1]))}
+  <div class="mit">${av('giulia')}Giulia</div>
+  ${bolla(0, 's', '11:09', 'Io porto il dolce 🍰')}</div>${scrivi}`;
+
+const boxF = (n, t, d) => `<div class="box fo">${foto(n)}<div class="x">${t}<div class="d">${d}</div></div></div>`;
+const box = (t, d, q) => `<div class="box">${q ? `<div class="q c">${q}</div>` : ''}<div>${t}<div class="d">${d}</div></div></div>`;
+const salvati = `<div class="pag">${cima('Hai <b>24 messaggi</b> salvati.', I.chat)}<div class="scri c">Scrivi un appunto</div><div class="lab sez">Recenti</div>
+  ${box('Per la gita: cartina, crema solare, borraccia. Chiedere a Sara la chiave del rifugio.', '11:42')}${boxF('tramonto', 'Tramonto dal rifugio', 'ieri')}
+  ${box('Messaggio vocale · 0:48', 'lun', I.play)}${box('Biglietti_treno.pdf', 'lun', I.file)}${box('Comprare le lampadine', 'dom')}</div>${barra('Salvati')}`;
+const appunto = salvati + `<div class="velo"></div><div class="riq"><div class="ti">Nuovo appunto</div><div class="nota">Idee per l'album della gita</div>
+  <div class="mini"><div>${foto('tramonto')}<div class="k c">${I.xs}</div></div><div>${foto('lago')}<div class="k c">${I.xs}</div><div class="du">0:12</div></div><div class="c">${I.piu}</div></div>
+  <div class="scri c" style="margin-top:16px">Salva</div><div class="ann c">Annulla</div></div>`;
+
+// L'icona dell'app, come in res/drawable/ic_launcher_foreground.xml: N a punti, quello al centro rosso
+const icona = `<svg width="64" height="64" viewBox="18 18 72 72" fill="#fff">${[34, 44, 54, 64, 74].map(y => `<circle cx="34" cy="${y}" r="3.5"/><circle cx="74" cy="${y}" r="3.5"/>`).join('')}<circle cx="44" cy="44" r="3.5"/><circle cx="64" cy="64" r="3.5"/><circle cx="54" cy="54" r="3.5" fill="#D71921"/></svg>`;
+const pref = (chi, p) => `<div>${av(chi)}${p ? `<u class="${p}"></u>` : ''}</div>`;
+const home = `<div class="home"><div class="st"><span>10:42</span><span>87%</span></div><div class="oro">10:42</div><div class="dat">sab 26 dic</div><div class="wg">
+  <div class="w w2"><div class="l">NON LETTI</div><div class="num">3</div><div class="de">da 3 chat</div></div>
+  <div class="w w2" style="display:flex;align-items:center;gap:8px"><div style="flex:1"><div class="l">SILENZIA</div><svg width="40" height="24" style="margin-top:6px;display:block"><rect width="40" height="24" rx="12" fill="currentColor" opacity=".2"/><circle cx="12" cy="12" r="8" fill="currentColor"/></svg></div><span class="chp">1 h</span><span class="chp">8 h</span></div>
+  <div class="w w4 pf">${pref('giulia', 'b')}${pref('redazione', 'b')}${pref('gruppo', 'r')}${pref('marco')}${pref('nonna')}</div>
+  <div class="w w2"><div class="l">SCRIVI A</div><div style="position:absolute;left:16px;bottom:14px;font-size:17px">Salvati</div><div class="mat c">${i('<path d="M4 20h4L19 9l-4-4L4 16v4z"/>', 20)}</div></div>
+  <div class="w"><div class="l" style="margin-right:-8px">NON LETTI</div><div class="num">3</div></div><div class="w c" style="border-radius:50%;padding:0;width:90px;height:90px;justify-self:center">${campana}</div></div></div>
+  <div class="dock"><div class="ntn c">${icona}</div><div class="c">${I.cerca}</div><div class="c">${I.foto}</div><div class="c">${I.cal}</div></div>`;
+
+// Anello di punti: n punti di raggio r, i primi acc accesi
+const anello = (lato, n, r, acc, picc, gra) => `<svg width="${lato}" height="${lato}" fill="currentColor">${Array.from({ length: n }, (_, k) => { const a = 2 * Math.PI * k / n, s = k < acc; return `<circle cx="${lato / 2 + r * Math.sin(a)}" cy="${lato / 2 - r * Math.cos(a)}" r="${s ? gra : picc}" opacity="${s ? 1 : .3}"/>`; }).join('')}</svg>`;
+
+const videomess = testata('Giulia', 'online') + `<div class="ms">${oggi}
+  ${bolla(0, 's', '17:58', 'Guarda che vista da qui!')}
+  <div class="vm"><div class="vi">${V.giulia}</div>${anello(216, 40, 103, 24, 1.4, 2.2)}<span style="left:8px">0:14</span><span style="right:8px">17:59</span></div>
+  ${bolla(1, 's', '18:02', 'Bellissima! Arrivo tra poco.' + rea(['😍', 1]))}
+  ${bolla(0, 's', '18:04', vocale(0, '0:07') + '<div class="tn" style="margin-top:6px">Da ascoltare una volta</div>')}</div>${scrivi}`;
+
+const rigaG = ([chi, nome, sotto, non]) => `<div class="riga">${chi ? av(chi, chi) : ''}<div class="co"><span class="nome">${nome}</span><span class="pre">${sotto}</span></div>${non === 'si' ? '<div class="sw on"></div>' : non === 'no' ? '<div class="sw"></div>' : non ? `<span class="bdg c">${non}</span>` : I.fr}</div>`;
+const gruppoG = r => `<div class="gr gm">${r.map(rigaG).join('')}</div>`;
+const gestiti = `<div class="pag">${cima('Gestisci <b>2 canali</b>, <b>2 gruppi</b> e <b>1 bot</b>.', I.piu)}
+  <div class="lab sez">Fissate</div>${gruppoG([['gruppo', 'Gruppo montagna', '12 membri · Proprietario', 2]])}
+  <div class="lab sez">Canali</div>${gruppoG([['notte', 'Diario di bordo', '1284 iscritti · Proprietario'], ['R', 'Ricette di casa', '312 iscritti · Amministratore', 4]])}
+  <div class="lab sez">Gruppi</div>${gruppoG([['G', 'Giochi da tavolo', '86 membri · Amministratore']])}
+  <div class="lab sez">Bot</div>${gruppoG([['R', 'Ricordami', '128 utenti attivi']])}</div>${barra('Gestiti')}`;
+const LINK = [1, 3, 4, 7, 10, 13, 16, 19, 22], puntiLink = `<div class="lp">${Array.from({ length: 25 }, (_, k) => `<i class="${LINK.includes(k) ? 's' : ''}"></i>`).join('')}</div>`;
+const gestione = `<div style="padding:48px 12px 0;display:flex;justify-content:space-between"><div class="i48 c">${I.dietro}</div><div class="i48 c">${I.chat}</div></div><div style="padding:0 16px">
+  <div style="padding:12px 12px 0 8px"><div style="font:42px/44px Gelasio">Diario di bordo</div><div class="pre" style="margin-top:6px">Canale pubblico · @diariodibordo · sei il proprietario</div></div>
+  <div class="gq"><div class="to inv c"><span class="lab">iscritti</span><b>1284</b></div><div class="qu">Amministratori<small>3 con te</small><div class="vis">${av('L')}${av('sara')}${av('marco')}</div></div>
+  <div class="qu">Link d'invito<small>t.me/diariodibordo</small>${puntiLink}</div><div class="to c"><span class="lab">Richieste</span><b>0</b></div></div>
+  <div class="lab sez">Presentazione</div>${gruppoG([['', 'Nome, foto e descrizione', 'Come si presenta'], ['', 'Chi può trovarlo', 'Pubblico']])}
+  <div class="lab sez">Messaggi</div>${gruppoG([['', 'Messaggi fissati', '2'], ['', 'Firma i messaggi', 'Sotto ogni post il nome di chi scrive', 'si']])}</div>`;
+
+const croce = punti([[0, 0], [4, 4], [8, 8], [12, 12], [12, 0], [8, 4], [4, 8], [0, 12]]);
+const invio = `<div class="ct" style="padding-bottom:8px"><div class="i48 c">${I.dietro}</div><div class="n" style="font-size:20px;line-height:26px">1 foto<small style="color:var(--text);font-weight:600">Si vede una volta</small></div><div class="i48"></div></div>
+  <div class="ant">${foto('tramonto')}<div class="k c">${croce}</div></div><div class="min"><div>${foto('tramonto')}</div><div class="c">${punti([[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]])}</div></div>
+  <div class="qo"><div style="flex:1">Qualità originale<small>Non disponibile con il timer</small></div><div class="sw"></div></div>
+  <div class="scr"><div class="cam" style="padding-left:24px"><span>Aggiungi una didascalia</span><div class="tmr c">${anello(48, 16, 17, 16, 1.5, 1.5)}1</div></div><div class="mic c">${I.su}</div></div>`;
+const segreta = testata('Giulia', 'online') + `<div class="ms">${oggi}
+  ${bolla(1, 's', '19:20', "Com'è venuta la sorpresa per Marco?")}
+  ${bolla(0, 's', '19:24', `<div class="seg">${foto('tramonto')}<div class="z c"><span>Foto da vedere una volta</span><small>Tocca per vedere</small></div></div>`, 'fo')}
+  ${bolla(0, 's', '19:25', 'Non farla vedere a nessuno!')}
+  ${bolla(1, 's', '19:26', 'Promesso 🤐')}</div>${scrivi}`;
+
+// Il primo passo della guida, sulla lista delle chat, e la pagina Feedback
+const guida = lista + `<div class="luce"></div><div class="gui"><div class="pas">${Array.from({ length: 10 }, (_, k) => `<i class="${k ? '' : 's'}"></i>`).join('')}<span>1 di 10</span></div>
+  <h4>Solo le chat da leggere</h4><p>Tocca la matita: restano solo le chat con messaggi nuovi. Toccala di nuovo per rivederle tutte.</p>
+  <div class="cas"><i></i>Non chiedere più</div><div class="pie"><div class="c">Chiudi</div><div class="c s">Avanti</div></div></div>`;
+const feedback = `<div style="padding:44px 0 0 12px"><div class="i48 c">${I.dietro}</div></div><div class="fb"><div style="font:40px/44px Gelasio;padding:12px 16px 0">Feedback</div>
+  <div class="lab sez">Cosa è successo?</div><div class="cas">Il vocale riparte da capo quando giro il telefono.</div>
+  <div class="sot"><span>Non scrivere numeri di telefono, codici o messaggi di altre persone.</span><span>50 / 1500</span></div>
+  <div class="lab sez">Dati aggiunti alla segnalazione</div><div class="gr gm"><div class="riga" style="min-height:0"><div class="co"><span class="nome">NTN-Gram</span><span class="pre">Versione 1.0, build 167</span></div></div>
+  <div class="riga" style="min-height:0"><div class="co"><span class="nome">Telefono</span><span class="pre">Nothing A024</span><span class="pre" style="margin:0">Processore: Qualcomm SM8735</span><span class="pre" style="margin:0">Schermo: 1260 × 2800, 120 Hz</span><span class="pre" style="margin:0">Android 16</span></div><div class="sw on"></div></div></div>
+  <div class="sot">Non viene aggiunto altro: né il tuo nome, né il numero, né le chat.</div>
+  <div class="giu"><p>Su GitHub serve un account e la segnalazione è pubblica. Per email la legge solo chi sviluppa l’app, che vede il tuo indirizzo.</p><div class="c">Continua su GitHub</div><div class="c">Invia per email</div></div></div>`;
+
+// Il retro del Phone (3) sta in promo/phone3.js
+const retro = (t) => phone3({ chiaro: t === 'chiaro', stile: 'position:absolute;left:160px;top:520px;width:760px;filter:drop-shadow(0 30px 40px #0002)' });
+
+const tel = (c, x, y, s = .94) => `<div class="tel" style="left:${x}px;top:${y}px;transform:scale(${s})"><div class="sch">${c}</div></div>`;
+const testa = '<div class="testa"><span>NTN-GRAM</span><i>1.0</i></div>';
+const due = (t, a, b) => ['', `${testa}<h1>${t}</h1>${tel(a, 105, 400)}${tel(b, 580, 400)}`];
+const POSTER = {
+  copertina: ['largo', `<div class="testa" style="right:auto">NTN-GRAM</div><h1 style="top:270px;font-size:88px;right:880px">Le tue chat,<br>in stile<br>Nothing OS.</h1>
+    <p class="s" style="top:590px;right:900px">Client Telegram non ufficiale<br>per Android 16 e 17.</p><div style="position:absolute;left:70px;bottom:72px;font:56px/1 Doto">1.0</div>${tel(lista, 760, 70, .82)}${tel(chat, 1176, 70, .82)}`],
+  salvati: due('I messaggi salvati<br>diventano appunti.', salvati, appunto),
+  media: due('Foto, album<br>e sticker.', album, sticker),
+  vocali: ['', `${testa}<h1>Vocali e<br>videomessaggi.</h1><p class="s" style="top:318px">La trascrizione avviene sul telefono.</p>${tel(vocali, 105, 400)}${tel(videomess, 580, 400)}`],
+  gruppi: due('Gruppi, argomenti<br>e messaggi fissati.', argomenti, reazioni),
+  gestiti: due('Canali, gruppi e bot<br>da gestire.', gestiti, gestione),
+  volta: due('Foto e video<br>da vedere una volta.', invio, segreta),
+  guida: due('Una guida per iniziare,<br>Feedback per dire la tua.', guida, feedback),
+  widget: ['', `${testa}<h1>Anche fuori dall’app.</h1><p class="s" style="top:240px">Quattro widget: non letti, silenzia, preferiti e scrivi veloce.</p>${tel(home, 343, 400)}`],
+  glyph: ['', `${testa}<h1 style="font-size:96px">Chi ti scrive,<br>sul retro.</h1><p class="s" style="top:380px"><span class="punto"></span>Glyph Matrix su Phone (3) e Phone (4a) Pro</p><!--retro-->
+    <div class="ntf" style="left:72px;top:1140px">${av('giulia')}<div>Giulia<small>Allora ci vediamo alle 18.</small></div><em>ora</em></div>`]
+};
+// Versione inglese (?l=en): le scritte dell'app sono quelle di values-en/strings.xml.
+const EN = {
+  'Hai': 'You have', '3 chat': '3 chats', 'da leggere.': 'to read.', '24 messaggi': '24 messages', 'salvati.': 'saved.',
+  'Tutte': 'All', 'Personali': 'Personal', 'Gruppi': 'Groups', 'Canali': 'Channels', 'Archiviate': 'Archived', 'Fissate': 'Pinned', 'Fissati': 'Pinned',
+  'Tutte le chat': 'All chats', 'Salvati': 'Saved', 'ieri': 'yesterday', 'lun': 'Mon', 'mar': 'Tue', 'dom': 'Sun', 'Oggi': 'Today', 'Messaggio': 'Message',
+  'Allora ci vediamo alle 18.': 'See you at 6, then.', 'Lago, sabato': 'Lake, Saturday', 'Marco: Porto io la griglia': "Marco: I'll bring the grill",
+  'Gruppo montagna': 'Mountain group', 'Sara: @Luca vieni domenica?': 'Sara: @Luca coming Sunday?', 'Tu: Ti mando il link più tardi': "You: I'll send the link later",
+  'Tecnologia e dintorni': 'Tech and more', 'Le novità della settimana': "This week's news", 'Nonna Pina': 'Grandma Pina', 'Vocale': 'Voice message',
+  'Ci vediamo alle 18, va bene?': 'Shall we meet at 6?', 'Passo a prendere il pane e arrivo.': "I'll pick up some bread and come over.", 'Guarda che posto per domenica:': 'Look at this place for Sunday:',
+  "Si arriva a piedi in un'ora": "It's an hour's walk", 'Ci sto!': "I'm in!",
+  '12 membri': '12 members', 'Due giorni bellissimi': 'Two wonderful days', 'Che foto! La prossima volta ci sono.': "What photos! I'll be there next time.", 'Il percorso è questo:': 'This is the route:',
+  'sentieri.example': 'trails.example', 'Giro dei due laghi': 'Two lakes loop', '9 km, 420 m di dislivello, adatto a tutti': '9 km, 420 m of climbing, good for everyone',
+  'Allora, pizza stasera?': 'So, pizza tonight?', "Cerca con un'emoji o un nome": 'Search by emoji or name', 'Recenti': 'Recent', 'Gatti arancioni': 'Orange cats',
+  'Ho parlato con il rifugio: hanno posto per sabato. Partiamo presto, così arriviamo prima di pranzo.': "I spoke to the mountain hut: they have room on Saturday. Let's leave early, so we get there before lunch.",
+  'Trascrizione automatica': 'Automatic transcription', 'Chiudi': 'Close', 'Trascrivi': 'Transcribe', 'Ottimo, porto io la cartina.': "Great, I'll bring the map.",
+  '5 argomenti': '5 topics', 'Argomenti': 'Topics', 'Generale': 'General', 'Marco: Si parte alle 7': 'Marco: We leave at 7', 'P': 'N', 'Prossima gita': 'Next trip', 'F': 'P', 'Foto': 'Photos', 'Tu: Ecco quelle di ieri': "You: Here are yesterday's",
+  'A': 'G', 'Attrezzatura': 'Gear', 'Giulia: Consigli per gli scarponi?': 'Giulia: Any tips on boots?', 'D': 'C', 'Due chiacchiere': 'Chit-chat',
+  'Domenica si va al lago. Chi viene?': "We're going to the lake on Sunday. Who's in?", 'vieni domenica?': 'coming Sunday?', 'Ci sono, porto io la griglia.': "I'm in, I'll bring the grill.",
+  'Si parte alle 7 dal parcheggio.': 'We leave at 7 from the car park.', 'Io porto il dolce 🍰': "I'll bring dessert 🍰",
+  'Scrivi un appunto': 'Write a note', 'Per la gita: cartina, crema solare, borraccia. Chiedere a Sara la chiave del rifugio.': 'For the trip: map, sunscreen, water bottle. Ask Sara for the key to the hut.',
+  'Tramonto dal rifugio': 'Sunset from the hut', 'Messaggio vocale · 0:48': 'Voice message · 0:48', 'Biglietti_treno.pdf': 'Train_tickets.pdf', 'Comprare le lampadine': 'Buy light bulbs',
+  'Nuovo appunto': 'New note', "Idee per l'album della gita": 'Ideas for the trip album', 'Salva': 'Save', 'Annulla': 'Cancel',
+  'sab 26 dic': 'Sat 26 Dec', 'NON LETTI': 'UNREAD', 'da 3 chat': 'from 3 chats', 'SILENZIA': 'MUTE', 'SCRIVI A': 'WRITE TO',
+  'Le tue chat,': 'Your chats,', 'in stile': 'styled like', 'Nothing OS.': 'Nothing OS.', 'Client Telegram non ufficiale': 'Unofficial Telegram client', 'per Android 16 e 17.': 'for Android 16 and 17.',
+  'I messaggi salvati': 'Saved Messages', 'diventano appunti.': 'become notes.', 'Foto, album': 'Photos, albums', 'e sticker.': 'and stickers.', 'Vocali e': 'Voice and', 'videomessaggi.': 'video messages.',
+  'La trascrizione avviene sul telefono.': 'Transcription happens on your phone.', 'Gruppi, argomenti': 'Groups, topics', 'e messaggi fissati.': 'and pinned messages.', 'Canali, gruppi e bot': 'Channels, groups', 'da gestire.': 'and bots to manage.', 'Foto e video': 'View-once photos', 'da vedere una volta.': 'and videos.', 'Anche fuori dall’app.': 'Outside the app, too.',
+  'Quattro widget: non letti, silenzia, preferiti e scrivi veloce.': 'Four widgets: Unread, Mute, Favorites and Quick write.', 'Chi ti scrive,': 'Who’s writing,', 'sul retro.': 'on the back.',
+  'Glyph Matrix su Phone (3) e Phone (4a) Pro': 'Glyph Matrix on Phone (3) and Phone (4a) Pro', 'ora': 'now',
+  'Gestiti': 'Managed', 'Gestisci': 'You manage', '2 canali': '2 channels', '2 gruppi': '2 groups', 'e': 'and', '1 bot': '1 bot', 'Bot': 'Bots',
+  '12 membri · Proprietario': '12 members · Owner', '1284 iscritti · Proprietario': '1284 subscribers · Owner', '312 iscritti · Amministratore': '312 subscribers · Admin', '86 membri · Amministratore': '86 members · Admin',
+  'Diario di bordo': 'Logbook', 'Ricette di casa': 'Recipes from home', 'Giochi da tavolo': 'Game night', 'Ricordami': 'Reminders', '128 utenti attivi': '128 active users',
+  'Canale pubblico · @diariodibordo · sei il proprietario': "Public channel · @ourlogbook · you're the owner", 't.me/diariodibordo': 't.me/ourlogbook', 'iscritti': 'subscribers', 'Amministratori': 'Admins', '3 con te': '3 including you',
+  "Link d'invito": 'Invite link', 'Richieste': 'Requests', 'Presentazione': 'Profile', 'Nome, foto e descrizione': 'Name, photo and description', 'Come si presenta': 'How it looks to others', 'Chi può trovarlo': 'Who can find it', 'Pubblico': 'Public',
+  'Messaggi': 'Messages', 'Messaggi fissati': 'Pinned messages', 'Firma i messaggi': 'Sign messages', 'Sotto ogni post il nome di chi scrive': "The author's name under each post",
+  'Messaggio fissato · 1 di 3': 'Pinned message · 1 of 3', 'Ritrovo alle 7 al parcheggio': 'Meet at 7 at the car park', 'Argomento «Prossima gita» creato · Sara': 'Topic “Next trip” created · Sara',
+  'Guarda che vista da qui!': 'Look at the view from here!', 'Bellissima! Arrivo tra poco.': "Beautiful! I'll be there soon.", 'Da ascoltare una volta': 'Listen once',
+  '1 foto': '1 photo', 'Si vede una volta': 'Can be viewed once', 'Qualità originale': 'Original quality', 'Non disponibile con il timer': 'Not available with the timer', 'Aggiungi una didascalia': 'Add a caption',
+  "Com'è venuta la sorpresa per Marco?": "How did Marco's surprise turn out?", 'Foto da vedere una volta': 'Photo to view once', 'Tocca per vedere': 'Tap to view', 'Non farla vedere a nessuno!': "Don't show it to anyone!", 'Promesso 🤐': 'Promise 🤐',
+  'Una guida per iniziare,': 'A guide to get started,', 'Feedback per dire la tua.': 'Feedback to have your say.', '1 di 10': '1 of 10', 'Solo le chat da leggere': 'Only chats to read',
+  'Tocca la matita: restano solo le chat con messaggi nuovi. Toccala di nuovo per rivederle tutte.': 'Tap the pencil: only chats with new messages stay. Tap it again to see them all.',
+  'Non chiedere più': "Don't ask again", 'Avanti': 'Next', 'Cosa è successo?': 'What happened?', 'Il vocale riparte da capo quando giro il telefono.': 'The voice message starts over when I rotate my phone.', '50 / 1500': '53 / 1500',
+  'Non scrivere numeri di telefono, codici o messaggi di altre persone.': "Don't write phone numbers, codes or other people's messages.", 'Dati aggiunti alla segnalazione': 'Data added to the report', 'Versione 1.0, build 167': 'Version 1.0, build 167',
+  'Telefono': 'Phone', 'Processore: Qualcomm SM8735': 'Processor: Qualcomm SM8735', 'Schermo: 1260 × 2800, 120 Hz': 'Display: 1260 × 2800, 120 Hz',
+  'Non viene aggiunto altro: né il tuo nome, né il numero, né le chat.': 'Nothing else is added: not your name, your number or your chats.',
+  'Su GitHub serve un account e la segnalazione è pubblica. Per email la legge solo chi sviluppa l’app, che vede il tuo indirizzo.': "GitHub needs an account and the report is public. By email only the app's developer reads it, and sees your address.",
+  'Continua su GitHub': 'Continue on GitHub', 'Invia per email': 'Send by email'
+};
+function inInglese() {
+  const nodi = document.createTreeWalker(tavola, NodeFilter.SHOW_TEXT), manca = new Set();
+  while (nodi.nextNode()) { const n = nodi.currentNode, s = n.data.trim(); if (EN[s]) n.data = n.data.replace(s, () => EN[s]); else if (/[a-z]{2}/i.test(s)) manca.add(s); }
+  document.documentElement.lang = 'en'; document.body.dataset.manca = [...manca].join(' | ');
+}
+const q = new URLSearchParams(location.search);
+for (const t of q.get('t') ? [q.get('t')] : ['scuro', 'chiaro']) for (const p of q.get('p') ? [q.get('p')] : Object.keys(POSTER))
+  tavola.insertAdjacentHTML('beforeend', `<div class="poster ${POSTER[p][0]} ${t}">${POSTER[p][1].replace('<!--retro-->', () => retro(t))}</div>`);
+if (q.get('l') === 'en') inInglese();
+</script>
+</body>
+</html>

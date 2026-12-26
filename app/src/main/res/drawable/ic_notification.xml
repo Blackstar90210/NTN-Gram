@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La N a punti dell'icona, ritagliata per la barra di stato. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group
+        android:translateX="-26"
+        android:translateY="-26">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M30.5,34a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM30.5,44a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM30.5,54a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM30.5,64a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM30.5,74a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM70.5,34a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM70.5,44a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM70.5,54a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM70.5,64a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM70.5,74a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM40.5,44a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM50.5,54a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM60.5,64a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0z" />
+    </group>
+</vector>

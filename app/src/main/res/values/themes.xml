@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NtnGram" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F1F1F1</item>
+    </style>
+
+    <!-- Le finestrelle dei widget (Scrivi veloce): trasparenti, il riquadro lo disegna l'app. -->
+    <style name="Theme.NtnGram.Overlay" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

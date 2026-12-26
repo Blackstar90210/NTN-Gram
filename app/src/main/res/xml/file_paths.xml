@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cartelle che l'app può condividere con le altre app per aprire video e documenti. -->
+<paths>
+    <files-path name="telegram" path="tdlib-files/" />
+    <!-- Il registro diagnostico (cartella interna dell'app) da condividere dalle Impostazioni. -->
+    <files-path name="registro-interno" path="log/" />
+    <!-- Le immagini incollate, in attesa di essere inviate. -->
+    <cache-path name="invio" path="invio/" />
+</paths>

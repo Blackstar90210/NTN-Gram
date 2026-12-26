@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Per registrare vocali e videomessaggi: Android lo chiede la prima volta. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Solo per i videomessaggi (NoteRecorder.kt): anche questo si chiede la prima volta. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
+    <!-- Mostrare le notifiche dei messaggi, che arrivano da Firebase (PushService). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Tiene sveglio il telefono mentre si elabora un push di Firebase. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Continuare un vocale a schermo spento, con la sua notifica (VoiceControls.kt). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Finire un download o un invio uscendo dall'app, con la sua notifica (Transfers.kt). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Sapere se si è sul Wi-Fi o sui dati, per il download automatico (NetworkKind.kt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Installare un APK ricevuto in chat, dopo l'avviso (Android chiede comunque conferma). -->
+    <!-- Serve anche per aggiornare NTN-Gram dalle sue release (Updates.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Glyph Matrix sul retro dei Nothing Phone (Glyph.kt). -->
+    <uses-permission android:name="com.nothing.ketchum.permission.ENABLE" />
+
+    <application
+        android:name=".NtnGramApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.NtnGram">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Link di Telegram. Per t.me Android chiede di attivarlo a mano in
+                 Impostazioni > App > NTN-Gram > Apri per impostazione predefinita; tg:// funziona subito. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="t.me" />
+                <data android:host="telegram.me" />
+                <data android:host="telegram.dog" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tg" />
+            </intent-filter>
+
+            <!-- "Condividi con NTN-Gram": testo e immagini. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Riceve i push di Firebase: Telegram avvisa Google e Google sveglia l'app. -->
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- La notifica del vocale che si ascolta. -->
+        <service
+            android:name=".VoiceService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <receiver
+            android:name=".VoiceActionReceiver"
+            android:exported="false" />
+
+        <!-- I file che finiscono di scaricarsi o di partire fuori dall'app. -->
+        <service
+            android:name=".TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".TransferActionReceiver"
+            android:exported="false" />
+
+        <!-- Widget: Non letti e Silenzia. -->
+        <receiver
+            android:name=".UnreadWidget"
+            android:exported="true"
+            android:label="@string/chat_da_leggere">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_unread_info" />
+        </receiver>
+        <receiver
+            android:name=".MuteWidget"
+            android:exported="true"
+            android:label="@string/silenzia">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mute_info" />
+        </receiver>
+
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".MuteActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".FavoritesWidget"
+            android:exported="true"
+            android:label="@string/preferiti">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_favorites_info" />
+        </receiver>
+        <receiver
+            android:name=".WriteWidget"
+            android:exported="true"
+            android:label="@string/scrivi_veloce">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_write_info" />
+        </receiver>
+
+        <!-- Ridisegna i widget quando cambia il tema di Nothing OS. -->
+        <service
+            android:name=".SystemThemeJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Configurazione dei widget Preferiti e Scrivi veloce, e la finestrella di Scrivi veloce. -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".QuickWriteActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NtnGram.Overlay"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
+        <receiver
+            android:name=".DismissReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".MarkReadReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".ReplyReceiver"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>
