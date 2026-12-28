@@ -35,7 +35,7 @@ android {
         minSdk = 36
         targetSdk = 37
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
-        versionName = "1.0"
+        versionName = "1.1.0"
 
         // TDLib e la trascrizione ci sono solo per arm64: altrove l'APK non deve installarsi.
         ndk {
