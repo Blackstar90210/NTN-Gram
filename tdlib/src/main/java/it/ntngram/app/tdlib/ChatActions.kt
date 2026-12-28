@@ -36,7 +36,11 @@ internal fun runChatAction(client: Client, store: ChatStore, chatId: Long, actio
         ChatAction.Archive -> client.send(TdApi.AddChatToList(chatId, TdApi.ChatListArchive())) {}
         ChatAction.Unarchive -> client.send(TdApi.AddChatToList(chatId, TdApi.ChatListMain())) {}
         ChatAction.ClearHistory -> client.send(TdApi.DeleteChatHistory(chatId, false, false)) {}
-        ChatAction.Delete -> when (store.kindOf(chat)) {
+        ChatAction.Delete -> if (store.isSecret(chatId)) {
+            val secret = store.secretChat(chatId)
+            val remove = { client.send(TdApi.DeleteChatHistory(chatId, true, false)) {} }
+            if (secret == null || secret.state is TdApi.SecretChatStateClosed) remove() else client.send(TdApi.CloseSecretChat(secret.id)) { remove() }
+        } else when (store.kindOf(chat)) {
             ChatKind.Group, ChatKind.Channel -> client.send(TdApi.LeaveChat(chatId)) {
                 client.send(TdApi.DeleteChatHistory(chatId, true, false)) {}
             }

@@ -1,5 +1,7 @@
 package it.ntngram.app
 
+import it.ntngram.app.designsystem.SectionLabel
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -36,8 +38,10 @@ import it.ntngram.app.tdlib.ChatSummary
 
 // Scelta della chat a cui inviare quello che un'altra app ha condiviso con NTN-Gram.
 @Composable
-fun SharePicker(chats: List<ChatSummary>, summary: String, onPick: (Long) -> Unit, onCancel: () -> Unit) {
+fun SharePicker(chats: List<ChatSummary>, accounts: Accounts, summary: String, onPick: (Long) -> Unit, onCancel: () -> Unit) {
     val colors = NtnTheme.colors
+    val slots by accounts.shown.collectAsState()
+    val active by accounts.active.collectAsState()
     var query by remember { mutableStateOf("") }
     val shown = chats.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
     Column(
@@ -69,6 +73,19 @@ fun SharePicker(chats: List<ChatSummary>, summary: String, onPick: (Long) -> Uni
                     color = colors.textSecondary,
                     maxLines = 2,
                 )
+            }
+            // Con più account si sceglie prima da quale parte; quello che si condivide resta in attesa.
+            if (slots.size > 1) {
+                item { SectionLabel(tr(R.string.invia_da)) }
+                itemsIndexed(slots, key = { _, slot -> "account ${slot.number}" }) { index, slot ->
+                    AccountRow(
+                        slot,
+                        slot == active,
+                        Modifier.padding(top = if (index == 0) 0.dp else 2.dp).clip(groupShape(index, slots.lastIndex)).background(colors.surface),
+                        showToRead = false,
+                    ) { accounts.switchTo(slot) }
+                }
+                item { SectionLabel(tr(R.string.a_chi)) }
             }
             item { NtnTextField(query, { query = it }, tr(R.string.cerca_una_chat), Modifier.padding(bottom = 16.dp)) }
             itemsIndexed(shown, key = { _, chat -> chat.id }) { index, chat ->

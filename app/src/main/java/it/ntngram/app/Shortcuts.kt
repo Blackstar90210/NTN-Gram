@@ -1,5 +1,7 @@
 package it.ntngram.app
 
+import it.ntngram.app.tdlib.TelegramEngine
+import kotlinx.coroutines.flow.collectLatest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
@@ -82,31 +84,38 @@ class ShortcutHost(private val app: NtnGramApp) {
 
     fun start() {
         scope.launch {
-            combine(app.telegram.chats, app.shortcuts.toRead, app.shortcuts.pinned, app.avatars.photos) { _, _, _, _ -> }
-                .collect { refresh() }
+            app.accounts.active.collectLatest { slot ->
+                combine(slot.telegram.chats, app.shortcuts.toRead, app.shortcuts.pinned, app.avatars.photos) { _, _, _, _ -> }
+                    .collect { refresh() }
+            }
         }
         scope.launch {
-            app.telegram.files.collect {
-                synchronized(this@ShortcutHost) {
-                    if (wanted.isEmpty() || wanted.none { id -> app.telegram.files.value[id]?.path != null }) return@collect
-                    wanted.clear()
-                    signature = null
+            app.accounts.active.collectLatest { slot ->
+                synchronized(this@ShortcutHost) { wanted.clear() }
+                slot.telegram.files.collect { files ->
+                    synchronized(this@ShortcutHost) {
+                        if (wanted.isEmpty() || wanted.none { id -> files[id]?.path != null }) return@collect
+                        wanted.clear()
+                        signature = null
+                    }
+                    refresh()
                 }
-                refresh()
             }
         }
     }
 
     @Synchronized
     private fun refresh() {
-        val chats = app.telegram.chats.value
+        val slot = app.accounts.active.value
+        val chats = slot.telegram.chats.value
         val wantToRead = app.shortcuts.toRead.value
         val wantPinned = app.shortcuts.pinned.value
         val photos = app.avatars.photos.value
         val unread = chats.count { it.isToRead() }
-        val pinned = if (wantPinned) chats.filter { it.pinned }.take(PINNED_COUNT) else emptyList()
-        val files = app.telegram.files.value
+        val pinned = if (wantPinned) chats.filter { it.pinned && it.secret == null }.take(PINNED_COUNT) else emptyList()
+        val files = slot.telegram.files.value
         val state = listOf(
+            slot.number,
             wantToRead.takeIf { it }?.let { unread },
             pinned.map { Triple(it.id, it.title, photos && it.photo?.fileId?.let { id -> files[id]?.path != null } == true) },
         )
@@ -120,8 +129,8 @@ class ShortcutHost(private val app: NtnGramApp) {
                 manager.pushDynamicShortcut(unreadShortcut(unread))
             }
             pinned.forEachIndexed { index, chat ->
-                keep += ID_PINNED + chat.id
-                manager.pushDynamicShortcut(pinnedShortcut(chat, index + 1, photos))
+                keep += pinnedId(slot, chat)
+                manager.pushDynamicShortcut(pinnedShortcut(slot, chat, index + 1, photos))
             }
             (ours - keep).takeIf { it.isNotEmpty() }?.let { manager.removeDynamicShortcuts(it) }
         } catch (e: Exception) {
@@ -144,23 +153,25 @@ class ShortcutHost(private val app: NtnGramApp) {
             )
             .build()
 
-    private fun pinnedShortcut(chat: ChatSummary, rank: Int, photos: Boolean): ShortcutInfo {
-        val icon = chatIcon(chat, photos)
-        return ShortcutInfo.Builder(app, ID_PINNED + chat.id)
+    private fun pinnedId(slot: AccountSlot, chat: ChatSummary) = ID_PINNED + (if (slot.number == 0) "" else "account${slot.number}-") + chat.id
+
+    private fun pinnedShortcut(slot: AccountSlot, chat: ChatSummary, rank: Int, photos: Boolean): ShortcutInfo {
+        val icon = chatIcon(slot.telegram, chat, photos)
+        return ShortcutInfo.Builder(app, pinnedId(slot, chat))
             .setShortLabel(chat.title)
             .setIcon(icon)
             .setRank(rank)
-            .setIntent(openChatIntent(app, chat.id).setAction(Intent.ACTION_VIEW))
+            .setIntent(openChatIntent(app, chat.id, account = slot.number).setAction(Intent.ACTION_VIEW))
             .build()
     }
 
     // La foto tonda; se è spenta o non è ancora scaricata, l'iniziale.
-    private fun chatIcon(chat: ChatSummary, photos: Boolean): Icon {
+    private fun chatIcon(telegram: TelegramEngine, chat: ChatSummary, photos: Boolean): Icon {
         val photo = chat.photo
         if (photos && photo != null) {
-            val path = app.telegram.files.value[photo.fileId]?.path
+            val path = telegram.files.value[photo.fileId]?.path
             if (path != null) circleBitmap(path)?.let { return Icon.createWithBitmap(it) }
-            if (wanted.add(photo.fileId)) app.telegram.download(photo.fileId, 16)
+            if (wanted.add(photo.fileId)) telegram.download(photo.fileId, 16)
         }
         return Icon.createWithBitmap(badgeBitmap(chat.title.initial(), dark = true))
     }

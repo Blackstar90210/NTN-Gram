@@ -1,5 +1,8 @@
 package it.ntngram.app
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flatMapLatest
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -119,6 +122,16 @@ object WidgetStore {
     }
 
     // Dove scrive Scrivi veloce: id 0 = Messaggi salvati.
+    // L'account scelto configurando il widget; quelli già messi in Home restano al primo.
+    fun account(context: Context, widgetId: Int): Int = prefs(context).getInt("account_$widgetId", 0)
+
+    fun isSet(context: Context, widgetId: Int): Boolean =
+        prefs(context).run { contains("account_$widgetId") || contains("preferiti_$widgetId") || contains("dest_$widgetId") }
+
+    fun setAccount(context: Context, widgetId: Int, account: Int) {
+        prefs(context).edit().putInt("account_$widgetId", account).apply()
+    }
+
     fun target(context: Context, widgetId: Int): Pair<Long, String> {
         val raw = prefs(context).getString("dest_$widgetId", null) ?: return 0L to tr(R.string.salvati_2)
         val parts = raw.split('|', limit = 2)
@@ -129,30 +142,49 @@ object WidgetStore {
         prefs(context).edit().putString("dest_$widgetId", "$chatId|$title").apply()
     }
 
-    fun chat(context: Context, id: Long): WidgetChat? {
-        val parts = prefs(context).getString("chat_$id", null)?.split('|', limit = 4) ?: return null
+    private fun chatKey(account: Int, id: Long) = if (account == 0) "chat_$id" else "chat$account/$id"
+
+    fun chat(context: Context, account: Int, id: Long): WidgetChat? {
+        val parts = prefs(context).getString(chatKey(account, id), null)?.split('|', limit = 4) ?: return null
         if (parts.size < 4) return null
         return WidgetChat(id, parts[3], parts[0].toIntOrNull() ?: 0, parts[1] == "1", parts[2].ifEmpty { null })
     }
 
-    fun saveChat(context: Context, chat: WidgetChat) {
+    fun saveChat(context: Context, account: Int, chat: WidgetChat) {
         prefs(context).edit()
-            .putString("chat_${chat.id}", "${chat.unread}|${if (chat.mention) 1 else 0}|${chat.photoPath.orEmpty()}|${chat.title}")
+            .putString(chatKey(account, chat.id), "${chat.unread}|${if (chat.mention) 1 else 0}|${chat.photoPath.orEmpty()}|${chat.title}")
             .apply()
     }
 
-    // Le chat da tenere d'occhio: quelle preferite di tutti i widget.
-    fun watched(context: Context): Set<Long> {
+    // Le chat di un account da tenere d'occhio: quelle preferite dei suoi widget.
+    fun watched(context: Context, account: Int): Set<Long> {
         val manager = AppWidgetManager.getInstance(context)
-        return manager.getAppWidgetIds(ComponentName(context, FavoritesWidget::class.java)).flatMap { favorites(context, it) }.toSet()
+        return manager.getAppWidgetIds(ComponentName(context, FavoritesWidget::class.java))
+            .filter { account(context, it) == account }.flatMap { favorites(context, it) }.toSet()
+    }
+
+    // "Esci" da un account: i suoi widget restano in Home, senza chat.
+    fun forget(context: Context, account: Int) {
+        val all = prefs(context).all.keys
+        val widgets = all.filter { it.startsWith("preferiti_") || it.startsWith("dest_") }
+            .mapNotNull { it.substringAfter('_').toIntOrNull() }.filter { account(context, it) == account }
+        val edit = prefs(context).edit()
+        widgets.forEach { edit.remove("preferiti_$it").remove("dest_$it") }
+        all.filter { it.startsWith(if (account == 0) "chat_" else "chat$account/") }.forEach { edit.remove(it) }
+        edit.apply()
     }
 
     fun remove(context: Context, widgetId: Int) {
-        prefs(context).edit().remove("preferiti_$widgetId").remove("tema_$widgetId").remove("dest_$widgetId").apply()
+        prefs(context).edit().remove("preferiti_$widgetId").remove("tema_$widgetId").remove("dest_$widgetId").remove("account_$widgetId").apply()
     }
 }
 
 object Widgets {
+    fun forget(context: Context, account: Int) {
+        WidgetStore.forget(context, account)
+        updateAll(context)
+    }
+
     // "Esci": si dimenticano numeri, nomi delle chat e scelte dei widget; i widget dicono "Accedi".
     fun signOut(context: Context) {
         context.getSharedPreferences("widget", Context.MODE_PRIVATE).edit().clear().apply()
@@ -212,6 +244,7 @@ object Widgets {
         val cells = intArrayOf(R.id.cell1, R.id.cell2, R.id.cell3, R.id.cell4, R.id.cell5)
         val dots = intArrayOf(R.id.dot1, R.id.dot2, R.id.dot3, R.id.dot4, R.id.dot5)
         val ids = intArrayOf(R.id.fav1, R.id.fav2, R.id.fav3, R.id.fav4, R.id.fav5)
+        val account = WidgetStore.account(context, widgetId)
         val chats = WidgetStore.favorites(context, widgetId).take(ids.size)
         val size = (56 * context.resources.displayMetrics.density).toInt()
         ids.forEachIndexed { index, viewId ->
@@ -220,7 +253,7 @@ object Widgets {
                 views.setViewVisibility(cells[index], android.view.View.GONE)
                 return@forEachIndexed
             }
-            val chat = WidgetStore.chat(context, id)
+            val chat = WidgetStore.chat(context, account, id)
             views.setViewVisibility(cells[index], android.view.View.VISIBLE)
             views.setImageViewBitmap(viewId, favoriteBitmap(chat, size))
             if (chat != null && chat.unread > 0 && !chat.mention) {
@@ -240,7 +273,7 @@ object Widgets {
                 PendingIntent.getActivity(
                     context,
                     1000 + (widgetId * 5 + index),
-                    openChatIntent(context, id).setAction("it.ntngram.app.WIDGET_CHAT"),
+                    openChatIntent(context, id, account = account).setAction("it.ntngram.app.WIDGET_CHAT"),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
@@ -299,7 +332,7 @@ object Widgets {
         val intent = Intent(context, MainActivity::class.java)
             .setAction("it.ntngram.app.WIDGET")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (toRead) intent.putExtra(EXTRA_SHOW_UNREAD, true)
+        if (toRead) intent.putExtra(EXTRA_SHOW_UNREAD, true).putExtra(EXTRA_ACCOUNT, EXTRA_FIRST_ACCOUNT)
         return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -456,6 +489,10 @@ class WriteWidget : AppWidgetProvider() {
 
 // Tiene i widget allineati: a ogni cambio della lista chat riscrive il numero, a ogni cambio del
 // silenzio ridisegna. Vive quanto il processo, come gli altri "host".
+// Al posto del numero: il primo account ancora collegato.
+internal const val EXTRA_FIRST_ACCOUNT = -2
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class WidgetHost(private val app: NtnGramApp) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var started = false
@@ -465,19 +502,17 @@ class WidgetHost(private val app: NtnGramApp) {
         if (started) return
         started = true
         scope.launch {
-            var last = -1
-            app.telegram.chats.collect { chats ->
-                val toRead = chats.count { it.isToRead() }
-                if (toRead == last) return@collect
-                last = toRead
-                WidgetData.save(app, toRead)
-                Widgets.updateAll(app)
-            }
+            // Il numero dei non letti è quello del primo account ancora collegato.
+            app.accounts.shown.flatMapLatest { slots -> (slots.firstOrNull() ?: app.accounts.first).telegram.chats }
+                .map { chats -> chats.count { it.isToRead() } }.distinctUntilChanged().collect { toRead ->
+                    WidgetData.save(app, toRead)
+                    Widgets.updateAll(app)
+                }
         }
         scope.launch { app.mute.until.collect { Widgets.updateAll(app) } }
         // Entrati in Telegram i widget tornano a mostrare le chat.
         scope.launch {
-            app.telegram.status.map { it.authorization }.distinctUntilChanged().collect {
+            app.accounts.active.flatMapLatest { it.telegram.status }.map { it.authorization }.distinctUntilChanged().collect {
                 if (it == Authorization.Ready && !WidgetData.signedIn(app)) {
                     WidgetData.setSignedIn(app, true)
                     Widgets.updateAll(app)
@@ -486,33 +521,44 @@ class WidgetHost(private val app: NtnGramApp) {
         }
         // Le chat preferite: nome, numero dei non letti e foto, tenuti per i widget.
         scope.launch {
-            kotlinx.coroutines.flow.combine(app.telegram.chats, app.telegram.archivedChats, app.telegram.files) { _, _, _ -> }
-                .collect { refreshChats() }
+            app.accounts.shown.collectLatest { slots ->
+                coroutineScope {
+                    slots.forEach { slot ->
+                        launch {
+                            kotlinx.coroutines.flow.combine(slot.telegram.chats, slot.telegram.archivedChats, slot.telegram.files) { _, _, _ -> }
+                                .collect { refreshChats(slot) }
+                        }
+                    }
+                }
+            }
         }
     }
 
     // Foto richieste e non ancora arrivate: finché mancano si vede l'iniziale.
-    private val requested = HashSet<Int>()
+    private val requested = HashSet<Pair<Int, Int>>()
 
     // Riscrive lo stato delle chat scelte nei widget e, se è cambiato, ridisegna.
+    fun refreshChats() = app.accounts.shown.value.forEach(::refreshChats)
+
     @Synchronized
-    fun refreshChats() {
-        val watched = WidgetStore.watched(app)
+    private fun refreshChats(slot: AccountSlot) {
+        val watched = WidgetStore.watched(app, slot.number)
         if (watched.isEmpty()) return
-        val all = app.telegram.chats.value + app.telegram.archivedChats.value
-        val files = app.telegram.files.value
+        val telegram = slot.telegram
+        val all = telegram.chats.value + telegram.archivedChats.value
+        val files = telegram.files.value
         var changed = false
         watched.forEach { id ->
             val chat = all.firstOrNull { it.id == id } ?: return@forEach
             val photo = chat.photo
             val path = if (photo != null && app.avatars.photos.value) {
-                files[photo.fileId]?.path.also { if (it == null && requested.add(photo.fileId)) app.telegram.download(photo.fileId, 16) }
+                files[photo.fileId]?.path.also { if (it == null && requested.add(slot.number to photo.fileId)) telegram.download(photo.fileId, 16) }
             } else {
                 null
             }
             val now = WidgetChat(id, chat.title, chat.unreadCount, chat.mentionCount > 0, path)
-            if (WidgetStore.chat(app, id) != now) {
-                WidgetStore.saveChat(app, now)
+            if (WidgetStore.chat(app, slot.number, id) != now) {
+                WidgetStore.saveChat(app, slot.number, now)
                 changed = true
             }
         }

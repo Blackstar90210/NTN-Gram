@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import it.ntngram.app.tdlib.StyledText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -69,14 +71,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 // Un appunto da salvare: testo, e al massimo un tipo di allegato (foto e video, oppure file, oppure un vocale).
-class NewNote(val text: String, val files: List<OutgoingFile>, val voice: RecordedVoice?)
+class NewNote(val text: StyledText, val files: List<OutgoingFile>, val voice: RecordedVoice?)
 
 // Il riquadro per scrivere un appunto, nello stile delle finestre dell'app.
 @Composable
 fun NoteDialog(onDismiss: () -> Unit, onSave: (NewNote) -> Unit) {
     val context = LocalContext.current
     val colors = NtnTheme.colors
-    var text by rememberSaveable { mutableStateOf("") }
+    val field = rememberSaveable(saver = MessageField.Saver) { MessageField(StyledText("")) }
+    val text by field
     var notice by remember { mutableStateOf<String?>(null) }
     val picked = remember { mutableStateListOf<OutgoingFile>() }
     var voice by remember { mutableStateOf<RecordedVoice?>(null) }
@@ -152,10 +155,9 @@ fun NoteDialog(onDismiss: () -> Unit, onSave: (NewNote) -> Unit) {
             Spacer(Modifier.height(8.dp))
             NtnText(tr(R.string.nuovo_appunto), NtnTheme.type.headline.copy(fontSize = 24.sp, lineHeight = 30.sp))
             Spacer(Modifier.height(16.dp))
-            BasicTextField(
-                value = text,
-                onValueChange = { text = it },
-                modifier = Modifier
+            FormatMenu(field.state) { menu -> BasicTextField(
+                state = field.state,
+                modifier = menu
                     .fillMaxWidth()
                     .heightIn(min = 120.dp, max = 240.dp)
                     .clip(RoundedCornerShape(24.dp))
@@ -165,13 +167,14 @@ fun NoteDialog(onDismiss: () -> Unit, onSave: (NewNote) -> Unit) {
                 textStyle = NtnTheme.type.body.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.text),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                decorationBox = { field ->
+                inputTransformation = ReplacedFormat,
+                decorator = TextFieldDecorator { inner ->
                     Box {
                         if (text.isEmpty()) NtnText(tr(R.string.scrivi_appunto), NtnTheme.type.body, color = colors.textSecondary)
-                        field()
+                        inner()
                     }
                 },
-            )
+            ) }
             Spacer(Modifier.height(8.dp))
             val recorded = voice
             when {
@@ -288,7 +291,7 @@ fun NoteDialog(onDismiss: () -> Unit, onSave: (NewNote) -> Unit) {
                 tr(R.string.salva),
                 {
                     saved = true
-                    onSave(NewNote(text.trim(), picked.toList(), voice))
+                    onSave(NewNote(field.styled.trimmed(), picked.toList(), voice))
                 },
                 enabled = !empty && !recorder.recording,
             )

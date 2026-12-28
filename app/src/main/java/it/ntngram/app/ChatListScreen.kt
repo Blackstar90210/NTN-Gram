@@ -1,6 +1,15 @@
 package it.ntngram.app
 
+import it.ntngram.app.tdlib.SecretState
+import it.ntngram.app.designsystem.NothingRed
+import it.ntngram.app.designsystem.LockIcon
+import androidx.compose.runtime.key
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.offset
+import it.ntngram.app.designsystem.bounce
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -160,7 +169,7 @@ fun ChatListScreen(
     BackHandler(enabled = section == HomeSection.Saved) { onSectionChange(HomeSection.Chats) }
 
     // Si cambia sezione dalla pillola in basso: le pagine scorrono insieme di lato,
-    // nella direzione della barra, partendo e fermandosi morbide insieme alla bolla.
+    // nella direzione della barra, partendo e fermandosi morbide.
     Box(
         Modifier
             .fillMaxSize()
@@ -180,7 +189,7 @@ fun ChatListScreen(
         ) { target ->
             sections.SaveableStateProvider(target.name) { when (target) {
                 HomeSection.Contacts -> ContactsSection(telegram, insets, onOpenChat)
-                HomeSection.Saved -> SavedSection(telegram, insets, (chats + archived).filter { it.canSend }, onForward, onLink, onOpenAsChat)
+                HomeSection.Saved -> SavedSection(telegram, insets, (chats + archived).filter { it.canSend && it.secret == null }, onForward, onLink, onOpenAsChat)
                 HomeSection.Managed -> ManagedSection(telegram, insets, onOpenManaged, onNewChat, onOpenBotFather)
                 HomeSection.Chats -> ChatsList(chats, archived, filter, { filter = it }, toRead, pinned, others, insets, actions, onOpenChat, onOpenArchive, onlyUnread) {
                     onlyUnread = !onlyUnread
@@ -369,7 +378,14 @@ fun ChatRow(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                NtnText(chat.title, type.body, Modifier.weight(1f), maxLines = 1)
+                if (chat.secret == null) {
+                    NtnText(chat.title, type.body, Modifier.weight(1f), maxLines = 1)
+                } else {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        NtnText(chat.title, type.body, Modifier.weight(1f, fill = false), maxLines = 1)
+                        LockIcon(colors.textSecondary, Modifier.padding(start = 6.dp).size(16.dp).named(tr(R.string.chat_segreta)))
+                    }
+                }
                 if (last != null) {
                     Spacer(Modifier.width(8.dp))
                     NtnText(
@@ -381,7 +397,7 @@ fun ChatRow(
             }
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val previewText = last?.preview(chat.kind) ?: ""
+                val previewText = chat.secretPreview() ?: last?.preview(chat.kind) ?: ""
                 if (last == null || last.styles.isEmpty()) {
                     NtnText(previewText, type.bodySmall, Modifier.weight(1f), color = colors.textSecondary, maxLines = 1)
                 } else {
@@ -402,6 +418,7 @@ fun ChatRow(
                         style = type.bodySmall.copy(color = colors.textSecondary),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        inlineContent = customEmojiContent(last.styles, colors.textSecondary, type.bodySmall.fontSize),
                     )
                 }
                 if (chat.mentionCount > 0) {
@@ -422,7 +439,7 @@ fun ChatRow(
     }
 }
 
-// Quanto dura il passaggio tra una sezione e l'altra, per la pagina e per la bolla.
+// Quanto dura il passaggio tra una sezione e l'altra. La bolla nella barra si muove invece con la molla.
 private const val SECTION_MS = 380
 
 // Barra fluttuante: profilo a sinistra, sezioni al centro, ricerca a destra.
@@ -444,15 +461,45 @@ internal fun BottomBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavCircle(onClick = onOpenAccount) {
-            NtnText(myInitial, NtnTheme.type.number.copy(fontSize = 24.sp, lineHeight = 24.sp), Modifier.named(tr(R.string.impostazioni)))
+        val accounts = (LocalContext.current.applicationContext as NtnGramApp).accounts
+        val slots by accounts.shown.collectAsState()
+        val active by accounts.active.collectAsState()
+        val elsewhere = slots.filter { it != active }.map { key(it.number) { chatsToRead(it) } }.sum()
+        var choosing by remember { mutableStateOf(false) }
+        val haptics = LocalHapticFeedback.current
+        Box {
+            NavCircle(
+                onClick = onOpenAccount,
+                Modifier.guideSpot(GuideSpot.Account),
+                longClickLabel = tr(R.string.cambia_account),
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    choosing = true
+                },
+            ) {
+                NtnText(myInitial, NtnTheme.type.initial.copy(fontSize = 24.sp, lineHeight = 24.sp), Modifier.named(tr(R.string.impostazioni)))
+            }
+            // Il rosso è una presenza: qualcuno ha scritto a un altro account.
+            if (elsewhere > 0) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .size(14.dp)
+                        .background(colors.background, CircleShape)
+                        .padding(2.dp)
+                        .background(NothingRed, CircleShape)
+                        .named(tr(R.string.altro_account_da_leggere)),
+                )
+            }
+            if (choosing) AccountMenu(accounts, onDismiss = { choosing = false })
         }
         // Pillola delle sezioni: quella aperta si allarga e mostra solo il nome, le altre restano un'icona.
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .height(56.dp)
-                .background(colors.raised, RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(28.dp))
+                .background(colors.raised)
                 .padding(4.dp),
         ) {
             // Sugli schermi stretti le icone cedono un po' di spazio al nome.
@@ -466,13 +513,22 @@ internal fun BottomBar(
                 val room = (big - 12.dp).toPx()
                 HomeSection.entries.associateWith { (16f * fitScale(measurer.measure(it.label, nameStyle, maxLines = 1).size.width.toFloat(), room)).sp }
             }
+            // La bolla è una sola: scivola da una voce all'altra e si assesta.
+            val place = animateDpAsState(small * section.ordinal, bounce(), label = "bolla")
+            Box(
+                Modifier
+                    .offset { IntOffset(place.value.roundToPx(), 0) }
+                    .width(big)
+                    .fillMaxHeight()
+                    .background(colors.navSelected, RoundedCornerShape(24.dp)),
+            )
             Row(Modifier.fillMaxSize()) {
                 HomeSection.entries.forEach { item ->
                     val selected = item == section
-                    val width by animateDpAsState(if (selected) big else small, tween(SECTION_MS, easing = FastOutSlowInEasing), label = "sezione")
+                    val width by animateDpAsState(if (selected) big else small, bounce(), label = "sezione")
                     Box(
                         Modifier
-                            .width(width)
+                            .width(width.coerceAtLeast(0.dp))
                             .fillMaxHeight()
                             .then(
                                 when (item) {
@@ -482,7 +538,6 @@ internal fun BottomBar(
                                 },
                             )
                             .clip(RoundedCornerShape(24.dp))
-                            .background(if (selected) colors.navSelected else Color.Transparent)
                             .clickable(role = Role.Tab) { onSectionChange(item) }
                             .named(item.label),
                         contentAlignment = Alignment.Center,
@@ -517,6 +572,14 @@ internal fun fitScale(width: Float, room: Float): Float = if (width <= room || w
 
 fun String.initial(): String =
     trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#"
+
+// Di una chat segreta nella lista non si legge mai il testo.
+private fun ChatSummary.secretPreview(): String? = when (secret) {
+    null -> null
+    SecretState.Waiting -> tr(R.string.segreta_in_attesa, title)
+    SecretState.Closed -> tr(R.string.segreta_chiusa)
+    SecretState.Ready -> tr(if (unreadCount > 0) R.string.nuovo_messaggio else R.string.chat_segreta)
+}
 
 private fun LastMessage.preview(chatKind: ChatKind): String {
     val prefix = when {

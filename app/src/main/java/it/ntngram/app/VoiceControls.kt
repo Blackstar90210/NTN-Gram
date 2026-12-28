@@ -127,7 +127,7 @@ class VoiceControls(private val app: NtnGramApp) {
                 PendingIntent.getActivity(
                     app,
                     VOICE_ID,
-                    openChatIntent(app, about.chatId, about.topicId, about.messageId),
+                    openChatIntent(app, about.chatId, about.topicId, about.messageId, app.accounts.active.value.number),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )

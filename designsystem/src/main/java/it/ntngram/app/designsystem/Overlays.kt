@@ -1,5 +1,7 @@
 package it.ntngram.app.designsystem
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.ColumnScope
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -98,7 +100,38 @@ data class MenuItem(
 // voci alte 48dp, larghezza che segue la voce più lunga. Si apre ingrandendosi
 // dall'angolo vicino al dito e si chiude in dissolvenza, come in Nothing OS.
 @Composable
-fun NtnMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignEnd: Boolean = false) {
+fun NtnMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignEnd: Boolean = false) = NtnPopup(onDismiss, alignEnd) { close ->
+    items.forEach { item ->
+        val color = if (item.destructive) NtnTheme.colors.danger else NtnTheme.colors.text
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { close(item.onClick) }
+                .then(if (item.checked) Modifier.semantics { selected = true } else Modifier)
+                .padding(horizontal = 20.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item.icon?.invoke(color)
+            // Con l'icona davanti lo spazio è meno: piuttosto va a capo.
+            NtnText(item.label, NtnTheme.type.body, color = color, maxLines = if (item.icon == null) 1 else 2)
+            if (item.checked) {
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.clearAndSetSemantics {}) { CheckIcon(read = false, color = color, modifier = Modifier.size(20.dp)) }
+            }
+        }
+    }
+}
+
+// Lo stesso riquadro dei menu, con dentro righe proprie. close chiude e poi esegue.
+@Composable
+fun NtnPopup(
+    onDismiss: () -> Unit,
+    alignEnd: Boolean = false,
+    maxWidth: Dp = 280.dp,
+    content: @Composable ColumnScope.(close: (() -> Unit) -> Unit) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val shown = remember { Animatable(0f) }
     val position = remember(alignEnd) { BelowOrAbove(alignEnd, gap = 16) }
@@ -129,32 +162,12 @@ fun NtnMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignEnd: Boolean = fa
                     transformOrigin = position.origin
                 }
                 .width(IntrinsicSize.Max)
-                .widthIn(min = 168.dp, max = 280.dp)
+                .widthIn(min = 168.dp, max = maxWidth)
                 .clip(RoundedCornerShape(16.dp))
                 .background(NtnTheme.colors.menu)
                 .padding(vertical = 6.dp),
         ) {
-            items.forEach { item ->
-                val color = if (item.destructive) NtnTheme.colors.danger else NtnTheme.colors.text
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button) { close(item.onClick) }
-                        .then(if (item.checked) Modifier.semantics { selected = true } else Modifier)
-                        .padding(horizontal = 20.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    item.icon?.invoke(color)
-                    // Con l'icona davanti lo spazio è meno: piuttosto va a capo.
-                    NtnText(item.label, NtnTheme.type.body, color = color, maxLines = if (item.icon == null) 1 else 2)
-                    if (item.checked) {
-                        Spacer(Modifier.weight(1f))
-                        Box(Modifier.clearAndSetSemantics {}) { CheckIcon(read = false, color = color, modifier = Modifier.size(20.dp)) }
-                    }
-                }
-            }
+            content { close(it) }
         }
     }
 }

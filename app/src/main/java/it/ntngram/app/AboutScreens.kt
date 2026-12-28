@@ -29,11 +29,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -44,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import it.ntngram.app.designsystem.ChevronIcon
 import it.ntngram.app.designsystem.DialogButton
 import it.ntngram.app.designsystem.GroupedRows
+import it.ntngram.app.designsystem.NothingRed
 import it.ntngram.app.designsystem.NtnDialog
 import it.ntngram.app.designsystem.NtnText
 import it.ntngram.app.designsystem.NtnTheme
@@ -108,11 +115,11 @@ private fun AboutRows(rows: List<AboutRow>) {
 
 private fun Modifier.androidxClip(shape: androidx.compose.ui.graphics.Shape): Modifier = this.then(Modifier.clip(shape))
 
-// Quanti tocchi sulla N aprono Manutenzione: uno per ogni riga di puntini.
+// Quanti tocchi sull'icona aprono Manutenzione.
 private const val BADGE_TAPS = 7
 
-// L'icona dell'app: la N a puntini su un cerchio. A ogni tocco si accende una riga di puntini; dopo l'ultima
-// si apre Manutenzione. Se ci si ferma, la N torna com'era.
+// L'icona dell'app su un cerchio. A ogni tocco se ne accende un pezzo, dall'alto; dopo l'ultimo
+// si apre Manutenzione. Se ci si ferma, l'icona torna com'era.
 @Composable
 private fun AppBadge(onComplete: () -> Unit) {
     var taps by remember { mutableIntStateOf(0) }
@@ -124,7 +131,7 @@ private fun AppBadge(onComplete: () -> Unit) {
         }
     }
     val colors = NtnTheme.colors
-    val grid = DotFont.getValue('N')
+    val icon = painterResource(R.drawable.ic_launcher_monochrome)
     Canvas(
         Modifier.size(72.dp).pointerInput(Unit) {
             detectTapGestures {
@@ -140,14 +147,19 @@ private fun AppBadge(onComplete: () -> Unit) {
         },
     ) {
         drawCircle(colors.text)
-        val pitch = size.width * 0.5f / 7f
-        val left = (size.width - 5 * pitch) / 2f
-        val top = (size.height - 7 * pitch) / 2f
-        grid.forEachIndexed { row, line ->
-            val dot = colors.background.copy(alpha = if (taps == 0 || row < taps) 1f else 0.3f)
-            line.forEachIndexed { col, c ->
-                if (c == '#') drawCircle(dot, pitch * 0.32f, Offset(left + (col + 0.5f) * pitch, top + (row + 0.5f) * pitch))
-            }
+        // Dell'icona si vedono i 72 punti centrali su 108, come nella Home.
+        val side = size.width * 1.5f
+        val unit = side / 108f
+        fun DrawScope.badge(alpha: Float) = translate(-size.width / 4f, -size.height / 4f) {
+            with(icon) { draw(Size(side, side), alpha, ColorFilter.tint(colors.background)) }
+            drawCircle(NothingRed, 4.1f * unit, Offset(65.7f * unit, 43f * unit), alpha)
+        }
+        if (taps == 0) {
+            badge(1f)
+        } else {
+            // Il disegno va da 10 a 62 su 72: a ogni tocco se ne accende un settimo.
+            badge(0.3f)
+            clipRect(bottom = size.height * (10f + 52f * taps / BADGE_TAPS) / 72f) { badge(1f) }
         }
     }
 }
@@ -158,7 +170,7 @@ internal fun AboutPage(onOpen: (SettingsPage) -> Unit, onManutenzione: () -> Uni
     val colors = NtnTheme.colors
     val maintenance = (LocalContext.current.applicationContext as NtnGramApp).maintenance
     val showMaintenance by maintenance.shown.collectAsState()
-    SettingsLayout(tr(R.string.informazioni_su_ntn_gram), onBack) {
+    SettingsLayout(tr(R.string.informazioni), onBack) {
         Row(Modifier.padding(start = 16.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             AppBadge(onComplete = {
                 maintenance.setShown(true)
@@ -167,8 +179,7 @@ internal fun AboutPage(onOpen: (SettingsPage) -> Unit, onManutenzione: () -> Uni
             Spacer(Modifier.width(16.dp))
             Column {
                 NtnText("NTN-Gram", NtnTheme.type.headline)
-                NtnText(tr(R.string.usa_api_telegram), NtnTheme.type.bodySmall, color = colors.textSecondary)
-                NtnText(tr(R.string.non_app_ufficiale), NtnTheme.type.bodySmall, color = colors.textSecondary)
+                NtnText(tr(R.string.client_indipendente), NtnTheme.type.bodySmall, color = colors.textSecondary)
             }
         }
         SectionLabel(tr(R.string.scheda))
@@ -230,6 +241,10 @@ internal fun AboutPrivacyPage(onBack: () -> Unit) {
         TextCard(
             tr(R.string.restano_tra_te_e_telegram),
         )
+        SectionLabel(tr(R.string.guida_account_titolo))
+        TextCard(tr(R.string.privacy_account))
+        SectionLabel(tr(R.string.chat_segrete))
+        TextCard(tr(R.string.privacy_segrete))
         SectionLabel(tr(R.string.privacy_registrare_titolo))
         TextCard(tr(R.string.privacy_registrare))
         SectionLabel(tr(R.string.annunci_di_telegram))

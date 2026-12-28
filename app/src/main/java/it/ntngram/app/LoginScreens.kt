@@ -1,5 +1,10 @@
 package it.ntngram.app
 
+import it.ntngram.app.designsystem.BackIcon
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,7 +59,15 @@ private fun AuthLayout(
             .safeDrawingPadding()
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(48.dp))
+        val cancelAdding = LocalCancelAdding.current
+        if (cancelAdding == null) {
+            Spacer(Modifier.height(48.dp))
+        } else {
+            Box(
+                Modifier.padding(top = 8.dp, bottom = 16.dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = cancelAdding),
+                contentAlignment = Alignment.Center,
+            ) { BackIcon() }
+        }
         NtnText(title, type.title, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(12.dp))
         NtnText(text, type.body, Modifier.padding(horizontal = 16.dp), color = colors.textSecondary)

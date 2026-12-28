@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import androidx.compose.runtime.key
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -250,15 +251,20 @@ private fun MainPage(
     val app = LocalContext.current.applicationContext as NtnGramApp
     var logOutError by remember { mutableStateOf<String?>(null) }
     val forwardTop by app.forwarding.top.collectAsState()
+    val slots by app.accounts.shown.collectAsState()
+    val active by app.accounts.active.collectAsState()
+    val others = slots.filter { it != active }
 
     SettingsLayout(tr(R.string.impostazioni), onBack) {
         Spacer(Modifier.height(24.dp))
         if (account != null) {
+            val room = slots.size < MAX_ACCOUNTS
+            val lastRow = others.size + if (room) 1 else 0
             // Scheda del profilo: tocca per modificarlo.
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(groupShape(0, lastRow))
                     .background(colors.surface)
                     .clickable(role = Role.Button) { onOpen(SettingsPage.Profile) }
                     .padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
@@ -282,6 +288,17 @@ private fun MainPage(
                 }
                 Spacer(Modifier.width(4.dp))
                 ChevronIcon()
+            }
+            // Sotto, gli altri account: un tocco ci passa.
+            others.forEachIndexed { index, other ->
+                key(other.number) {
+                    Spacer(Modifier.height(2.dp))
+                    AccountRow(other, current = false, Modifier.clip(groupShape(index + 1, lastRow)).background(colors.surface)) { app.accounts.switchTo(other) }
+                }
+            }
+            if (room) {
+                Spacer(Modifier.height(2.dp))
+                AddAccountRow(Modifier.clip(groupShape(lastRow, lastRow)).background(colors.surface), app.accounts::add)
             }
         }
 
@@ -360,13 +377,18 @@ private fun MainPage(
         LinkRows(listOf(LinkRow(tr(R.string.informazioni)) { onOpen(SettingsPage.About) }), before = 1)
 
         Spacer(Modifier.height(24.dp))
-        ActionRow(tr(R.string.esci_dall_account), onClick = { confirmLogOut = true }, color = NtnTheme.colors.danger)
+        ActionRow(if (others.isEmpty()) tr(R.string.esci_dall_account) else tr(R.string.esci_da, account?.fullName().orEmpty()), onClick = { confirmLogOut = true }, color = NtnTheme.colors.danger)
         logOutError?.let { Hint(it, NtnTheme.colors.danger) }
     }
     if (confirmLogOut) {
         NtnDialog(
-            title = tr(R.string.uscire_e_cancellare_tutto),
-            text = tr(R.string.dal_telefono_si_cancellano_messaggi),
+            title = if (others.isEmpty()) tr(R.string.uscire_e_cancellare_tutto) else tr(R.string.uscire_da, account?.fullName().orEmpty()),
+            text = if (others.isEmpty()) {
+                tr(R.string.dal_telefono_si_cancellano_messaggi)
+            } else {
+                val names = others.mapNotNull { it.telegram.status.value.account?.fullName() }.joinToString(", ")
+                tr(R.string.uscire_da_testo) + if (names.isEmpty()) "" else "\n\n" + tr(if (others.size == 1) R.string.resta_collegato else R.string.restano_collegati, names)
+            },
             buttons = listOf(
                 DialogButton(tr(R.string.esci_e_cancella), destructive = true) {
                     scope.launch { logOutError = attempt { telegram.logOut() } }
@@ -532,6 +554,22 @@ private fun PrivacyPage(
         LinkRows(rows(seeItems))
         SectionLabel(tr(R.string.chi_puo_contattarti))
         LinkRows(rows(allowItems))
+        SectionLabel(tr(R.string.chat_segrete))
+        val app = LocalContext.current.applicationContext as NtnGramApp
+        val slot by app.accounts.active.collectAsState()
+        val secretChats by slot.secretChats.collectAsState()
+        var closeFirst by remember { mutableStateOf(false) }
+        SwitchRow(
+            tr(R.string.segreta_ricevi),
+            secretChats,
+            onCheckedChange = { on ->
+                // Spegnendole, quelle aperte resterebbero mute: prima si chiudono.
+                closeFirst = !on && slot.telegram.hasOpenSecretChats()
+                if (!closeFirst) app.actions.launch { slot.setSecretChats(on) }
+            },
+        )
+        if (closeFirst) Hint(tr(R.string.segreta_prima_chiudi), NtnTheme.colors.danger)
+        Hint(tr(R.string.segreta_ricevi_nota))
         SectionLabel(tr(R.string.persone_bloccate))
         LinkRows(listOf(LinkRow(tr(R.string.utenti_bloccati), onClick = onBlocked)))
         error?.let { Hint(it, NtnTheme.colors.danger) }
@@ -815,7 +853,7 @@ private fun GlyphPage(telegram: TelegramEngine, onBack: () -> Unit) {
     val chats by telegram.chats.collectAsState()
     val files by telegram.files.collectAsState()
     // Per l'anteprima: la prima chat scelta con una foto, altrimenti la prima chat con una foto.
-    val chosen = glyph.chats.collectAsState().value
+    val chosen = (LocalContext.current.applicationContext as NtnGramApp).accounts.active.value.glyphChats.ids.collectAsState().value
     val sample = chats.firstOrNull { it.id in chosen && it.photo != null } ?: chats.firstOrNull { it.photo != null }
     val samplePath = sample?.photo?.let { files[it.fileId]?.path }
     LaunchedEffect(sample?.photo?.fileId) {
@@ -1129,7 +1167,7 @@ private fun MaintenancePage(telegram: TelegramEngine, status: TelegramStatus, on
     LaunchedEffect(Unit) {
         space = withContext(Dispatchers.IO) {
             val bytes = listOf("tdlib", "tdlib-files").sumOf { name ->
-                File(context.filesDir, name).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                File(app.accounts.active.value.dataDir, name).walkTopDown().filter { it.isFile }.sumOf { it.length() }
             }
             Formatter.formatShortFileSize(context, bytes)
         }
@@ -1276,7 +1314,7 @@ private fun MaintenancePage(telegram: TelegramEngine, status: TelegramStatus, on
         GroupedRows(
             listOf(
                 tr(R.string.database_e_file) to space,
-                tr(R.string.database_cifrato) to if (app.databaseKeys.state() == DatabaseKeys.State.Active) tr(R.string.si) else tr(R.string.no),
+                tr(R.string.database_cifrato) to if (app.accounts.active.value.keys.state() == DatabaseKeys.State.Active) tr(R.string.si) else tr(R.string.no),
             ),
         )
     }
@@ -1522,7 +1560,7 @@ private fun DataPage(telegram: TelegramEngine, onBack: () -> Unit) {
 }
 
 private suspend fun cleanNow(setting: DataSetting, telegram: TelegramEngine) {
-    runCatching { setting.cleanIfDue(telegram, force = true) }
+    runCatching { setting.cleanIfDue(listOf(telegram), force = true) }
 }
 
 // "3 min 20 s", "1 h 05 min": per i tempi di rete e di veglia di Manutenzione.

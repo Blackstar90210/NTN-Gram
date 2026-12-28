@@ -92,7 +92,9 @@ Tocca un'immagine per ingrandirla. Le schermate, della versione 1.0, sono ricost
 
 - **Glyph Matrix**: l'iniziale o la foto di chi scrive sul retro di Phone (3) e Phone (4a) Pro.
 - **Vocali trascritti sul telefono**: l'audio non viene mandato a un servizio di trascrizione.
-- **Messaggi salvati a box**: appunti di testo, foto, video, file o voce.
+- **Messaggi salvati a box**: appunti di testo, anche formattato, foto, video, file o voce, con formattazioni e anteprime dei link già nella lista.
+- **Più account**: fino a tre, ognuno con il suo database cifrato.
+- **Chat segrete**: cifrate da un telefono all'altro, con messaggi a tempo e chiave di sicurezza. Restano spente finché non le accendi.
 - **Gestiti**: canali, gruppi e bot che amministri in una sezione a parte, con tutto quello che serve per crearli e gestirli.
 - **Fuori dall'app**: widget Non letti, Silenzia, Preferiti e Scrivi veloce, scorciatoie sull'icona, risposta dalla notifica.
 
@@ -100,6 +102,11 @@ Tocca un'immagine per ingrandirla. Le schermate, della versione 1.0, sono ricost
 <summary><b>Tutti i giorni: chat, gruppi, foto, vocali, sticker, bot…</b></summary>
 
 - **Chat**: filtri, chat fissate da riordinare, archivio, risposte, modifica, inoltro, reazioni, menzioni e ricerca. Uno scorrimento segna come letta o archivia, con «Annulla» per 5 secondi.
+- **Più messaggi insieme**: fino a 100, da inoltrare, copiare o eliminare in una volta sola.
+- **Scrittura**: grassetto, corsivo, sottolineato e spoiler, nei messaggi, nelle didascalie e negli appunti.
+- **Emoji Premium**: quelle personalizzate si vedono nei messaggi, anche animate, e nelle reazioni, senza abbonamento.
+- **Articoli**: i messaggi lunghi con titoli, foto e tabelle si aprono in una pagina a tutto schermo.
+- **Contenuti protetti**: dove Telegram li protegge, niente screenshot, «Copia» e «Copia link».
 - **Messaggi fissati**: in cima alla chat, con l'elenco completo; si fissano e si tolgono tenendo premuto.
 - **Gruppi con argomenti**: ogni argomento ha i suoi messaggi da leggere e le sue notifiche.
 - **Foto, video, file e GIF**: album, invio di più file con anteprima e didascalia, download automatico da regolare, salvataggio nella Galleria. Invii e download continuano anche fuori dall'app.
@@ -132,10 +139,16 @@ Le voci visibili dipendono dai permessi che hai in quel canale o gruppo.
 
 ## Cosa non c'è ancora
 
-<details>
-<summary><b>Mostra l'elenco</b></summary>
+**Stiamo lavorando per introdurre:**
 
-Chat segrete, chiamate e videochiamate, storie, cartelle delle chat, più account, emoji animate, messaggi programmati, mini app e pagamenti dei bot. Dei sondaggi si vede solo la domanda: non si possono votare né creare. Nella gestione di canali e gruppi mancano le statistiche e il passaggio di proprietà.
+- chiamate;
+- videochiamate;
+- la scrittura degli articoli, per gli utenti Telegram Premium.
+
+<details>
+<summary><b>Tutto quello che manca</b></summary>
+
+Chiamate e videochiamate, storie, cartelle delle chat, l'animazione delle emoji normali, messaggi programmati, mini app e pagamenti dei bot. Nelle chat segrete non ci sono ricerca, messaggi fissati, reazioni, trascrizione dei vocali e «Chi l'ha letto». Gli articoli si leggono ma non si scrivono. Dei sondaggi si vede solo la domanda: non si possono votare né creare. Nella gestione di canali e gruppi mancano le statistiche e il passaggio di proprietà.
 
 </details>
 
@@ -149,13 +162,15 @@ Le chat restano sul telefono, in un database cifrato. L'app parla con Telegram e
 <summary><b>Tutti i dettagli</b></summary>
 
 - Le chat restano sul telefono, in un database cifrato con la chiave nel Keystore di Android. Il backup di Android è spento.
+- Con più account, ognuno ha il suo database cifrato. Per mandare le notifiche all'account giusto, a Telegram si dice quali dei tuoi account sono su quel telefono.
+- Le chat segrete si leggono solo sui due telefoni e restano solo su quello. Le loro notifiche non mostrano né nome né testo.
 - L'app parla con Telegram; le notifiche passano da Firebase Cloud Messaging di Google.
 - Solo quando tocchi «Cerca aggiornamenti» l'app chiede a GitHub se c'è una versione nuova (GitHub vede l'indirizzo IP).
 - I vocali si trascrivono sul telefono. Il modello (circa 470 MB) si scarica da Hugging Face solo se si usa la trascrizione.
 - Fotocamera e microfono si accendono solo mentre si registra.
 - Nei canali Telegram mostra i suoi messaggi sponsorizzati e riceve quali sono stati visti, toccati o segnalati.
 - I bot sono gestiti da chi li ha creati e ricevono ciò che gli mandi.
-- "Esci" cancella dal telefono database, trascrizioni, bozze e chiave. Le foto salvate nella Galleria restano.
+- "Esci" cancella dal telefono database, bozze e chiave dell'account da cui esci, e tutte le trascrizioni. Le foto salvate nella Galleria restano.
 
 L'informativa completa, con il contatto per la privacy, è nell'app, in "Informazioni su NTN-Gram".
 
@@ -319,7 +334,9 @@ Tap an image to enlarge it. The screens show version 1.0 and are recreated from 
 
 - **Glyph Matrix**: the sender's initial or photo on the back of Phone (3) and Phone (4a) Pro.
 - **Voice messages transcribed on your phone**: the audio is not sent to a transcription service.
-- **Saved Messages as boxes**: notes made of text, photos, videos, files or voice.
+- **Saved Messages as boxes**: notes made of text (formatted too), photos, videos, files or voice, with formatting and link previews already in the list.
+- **Multiple accounts**: up to three, each with its own encrypted database.
+- **Secret chats**: encrypted from phone to phone, with self-destructing messages and a security key. They stay off until you turn them on.
 - **Managed**: the channels, groups and bots you run, in their own section, with what you need to create and manage them.
 - **Outside the app**: Unread, Mute, Favorites and Quick write widgets, app icon shortcuts, replies from notifications.
 
@@ -327,6 +344,11 @@ Tap an image to enlarge it. The screens show version 1.0 and are recreated from 
 <summary><b>Every day: chats, groups, photos, voice messages, stickers, bots…</b></summary>
 
 - **Chats**: filters, pinned chats you can reorder, archive, replies, editing, forwarding, reactions, mentions and search. Swipe to mark as read or archive, with 5 seconds to undo.
+- **Several messages at once**: up to 100, to forward, copy or delete in one go.
+- **Writing**: bold, italic, underline and spoiler, in messages, captions and notes.
+- **Premium emoji**: custom emoji show in messages, animated too, and in reactions, without a subscription.
+- **Articles**: long messages with headings, photos and tables open in a full-screen page.
+- **Protected content**: where Telegram protects it, no screenshots, “Copy” or “Copy link”.
 - **Pinned messages**: at the top of the chat, with the full list; touch and hold a message to pin or unpin it.
 - **Groups with topics**: each topic has its own unread messages and notifications.
 - **Photos, videos, files and GIFs**: albums, sending several files with a preview and caption, adjustable automatic downloads, saving to the Gallery. Uploads and downloads continue outside the app.
@@ -359,10 +381,16 @@ What you see depends on your rights in that channel or group.
 
 ## What's missing
 
-<details>
-<summary><b>Show the list</b></summary>
+**We are working on:**
 
-Secret chats, voice and video calls, stories, chat folders, multiple accounts, animated emoji, scheduled messages, bot mini apps and payments. Polls show only the question: you can't vote or create one. When managing channels and groups, statistics and ownership transfer are missing.
+- voice calls;
+- video calls;
+- writing articles, for Telegram Premium users.
+
+<details>
+<summary><b>Everything that's missing</b></summary>
+
+Voice and video calls, stories, chat folders, animation of standard emoji, scheduled messages, bot mini apps and payments. Secret chats have no search, pinned messages, reactions, voice transcription or “Seen by”. Articles can be read but not written. Polls show only the question: you can't vote or create one. When managing channels and groups, statistics and ownership transfer are missing.
 
 </details>
 
@@ -376,13 +404,15 @@ Your chats stay on your phone, in an encrypted database. The app talks to Telegr
 <summary><b>All the details</b></summary>
 
 - Your chats stay on your phone, in an encrypted database whose key is kept in the Android Keystore. Android backup is turned off.
+- With multiple accounts, each has its own encrypted database. To send notifications to the right account, Telegram is told which of your accounts are on that phone.
+- Secret chats can be read only on the two phones and stay only on that one. Their notifications show neither name nor text.
 - The app talks to Telegram; notifications go through Google's Firebase Cloud Messaging.
 - The app asks GitHub about new versions only when you tap “Check for updates” (GitHub sees your IP address).
 - Voice messages are transcribed on your phone. The model (about 470 MB) is downloaded from Hugging Face only if you use transcription.
 - The camera and microphone are on only while you are recording.
 - In channels, Telegram shows its own sponsored messages and is told which ones were viewed, tapped or reported.
 - Bots are run by the people who created them, and they receive what you send them.
-- Signing out deletes the database, transcripts, drafts and key from your phone. Photos saved to the Gallery stay there.
+- Signing out deletes the database, drafts and key of the account you leave, and all transcripts, from your phone. Photos saved to the Gallery stay there.
 
 The full privacy notice, with the privacy contact, is in the app, under “About NTN-Gram”.
 

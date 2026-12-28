@@ -70,6 +70,7 @@ fun SearchScreen(
     chatTitle: String = "",
 ) {
     val colors = NtnTheme.colors
+    SecureScreen(chatId != 0L && telegram.hasProtectedContent(chatId))
     var results by remember { mutableStateOf<SearchResults?>(null) }
     // Altri risultati arrivati scorrendo, e da dove continuare.
     var more by remember { mutableStateOf<List<FoundMessage>>(emptyList()) }

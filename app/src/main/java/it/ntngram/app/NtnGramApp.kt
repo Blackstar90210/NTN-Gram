@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import kotlinx.coroutines.flow.flatMapLatest
 import android.app.Application
 import android.os.Build
 import it.ntngram.app.tdlib.Connection
@@ -22,6 +23,7 @@ import it.ntngram.app.tdlib.Authorization
 import it.ntngram.app.tdlib.Diag
 import it.ntngram.app.tdlib.TdLabels
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class NtnGramApp : Application() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -44,10 +46,11 @@ class NtnGramApp : Application() {
         Usage.init(this)
         // Prima di tutto la rete va sotto controllo: TDLib parte offline (vedi NetworkGate).
         network.start()
+        accounts.start()
         transfers.start()
         // Per Manutenzione: l'ultima volta che TDLib è stata collegata a Telegram.
         scope.launch {
-            telegram.status.map { it.connection }.distinctUntilChanged().collect {
+            accounts.active.flatMapLatest { it.telegram.status }.map { it.connection }.distinctUntilChanged().collect {
                 if (it == Connection.Ready) MaintenanceInfo.connected()
             }
         }
@@ -63,18 +66,11 @@ class NtnGramApp : Application() {
         scope.launch(Dispatchers.Main) {
             combine(voices.notification, notificationsSetting.hideOnLock) { _, _ -> }.drop(1).collect { voiceControls.changed() }
         }
-        // "Esci" (anche se la sessione viene chiusa da un altro telefono): si cancella tutto quello che
-        // l'app teneva dell'account, oltre al database di TDLib che Telegram toglie da solo.
-        scope.launch {
-            telegram.status.map { it.authorization }.distinctUntilChanged().collect {
-                if (it == Authorization.LoggingOut) wipeUserData()
-            }
-        }
         // La pulizia automatica dei file (Dati e memoria) parte appena TDLib è pronta, poi ogni 6 ore.
         scope.launch {
-            telegram.status.map { it.authorization }.first { it == Authorization.Ready }
+            accounts.active.flatMapLatest { it.telegram.status }.first { it.authorization == Authorization.Ready }
             while (true) {
-                runCatching { data.cleanIfDue(telegram) }
+                runCatching { data.cleanIfDue(accounts.shown.value.map { it.telegram }.filter { it.status.value.authorization == Authorization.Ready }) }
                 runCatching { sentCopies.clean() }
                 delay(6 * 3_600_000L)
             }
@@ -100,15 +96,24 @@ class NtnGramApp : Application() {
         read = tr(R.string.letto)
     }
 
+    // "Esci" da uno degli account: gli altri non si toccano.
+    fun wipeAccount(slot: AccountSlot) {
+        slot.wipe()
+        runCatching { Widgets.forget(this, slot.number) }
+        // Le trascrizioni non dicono di quale account sono: si tolgono tutte, si possono rifare.
+        runCatching { transcriber.clearTranscriptions() }
+        runCatching { notificationHost.forget(slot) }
+        // Le copie dei file inviati, se nessun altro account ne sta ancora mandando uno.
+        runCatching { if (accounts.shown.value.none { it.telegram.outgoingFiles.value.isNotEmpty() }) sentCopies.clear() }
+        Diag.log("Uscita dall'account ${slot.number}: i suoi dati locali cancellati")
+    }
+
+    // "Esci" dall'unico account: tutto quello che l'app teneva, oltre al database di TDLib.
     fun wipeUserData() {
         scope.launch(Dispatchers.Main) { voicePlayer.stop() }
         runCatching { Widgets.signOut(this) }
         runCatching { transcriber.clearTranscriptions() }
-        runCatching { drafts.clear() }
-        runCatching { transfers.clear() }
-        runCatching { glyph.clearChats() }
         runCatching { mute.clear() }
-        runCatching { managedPins.clear() }
         runCatching { notificationsSetting.reset() }
         runCatching { getSystemService(android.content.pm.ShortcutManager::class.java).removeAllDynamicShortcuts() }
         runCatching { getSystemService(android.app.NotificationManager::class.java).cancelAll() }
@@ -117,39 +122,27 @@ class NtnGramApp : Application() {
         Diag.log("Uscita: dati locali dell'app cancellati")
     }
 
-    val databaseKeys: DatabaseKeyStore by lazy { DatabaseKeyStore(this) }
-
-    // Un solo collegamento a Telegram per tutta l'app, creato al primo uso.
-    val telegram: TelegramEngine by lazy {
+    val accounts: Accounts by lazy {
         TdLabels.savedMessages = tr(R.string.messaggi_salvati)
         TdLabels.user = tr(R.string.utente)
         TdLabels.you = tr(R.string.tu)
         TdLabels.unavailable = tr(R.string.messaggio_non_disponibile)
+        TdLabels.secretChat = tr(R.string.chat_segreta)
         TdLabels.notice = ::noticeText
-        TelegramEngine(
-            TelegramConfig(
-                apiId = BuildConfig.TELEGRAM_API_ID,
-                apiHash = BuildConfig.TELEGRAM_API_HASH,
-                dataDir = filesDir,
-                languageCode = Locale.getDefault().language,
-                deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
-                systemVersion = tr(R.string.android, Build.VERSION.RELEASE),
-                appVersion = BuildConfig.VERSION_NAME,
-                keys = databaseKeys,
-                onLoggedOut = { databaseKeys.reset() },
-                onFilesSent = sentCopies::sent,
-                topics = TopicFiles(this, cipher),
-            ),
-        )
+        Accounts(this, cipher)
     }
+
+    // Il collegamento a Telegram, le bozze e il resto dell'account in uso. Chi resta vivo dopo un cambio di account
+    // non deve tenerli da parte: si passa da accounts.
+    val telegram: TelegramEngine get() = accounts.active.value.telegram
+    val drafts: Drafts get() = accounts.active.value.drafts
+    val managedPins: ManagedPins get() = accounts.active.value.managedPins
 
     val theme: ThemeSetting by lazy { ThemeSetting(this) }
 
     val avatars: AvatarSetting by lazy { AvatarSetting(this) }
 
     val forwarding: ForwardSetting by lazy { ForwardSetting(this) }
-
-    val managedPins: ManagedPins by lazy { ManagedPins(this) }
 
     val notificationsSetting: NotificationsSetting by lazy { NotificationsSetting(this) }
 
@@ -180,7 +173,7 @@ class NtnGramApp : Application() {
 
     private val cipher: LocalCipher by lazy { LocalCipher(this) }
 
-    private val sentCopies: SentCopies by lazy { SentCopies(this) }
+    val sentCopies: SentCopies by lazy { SentCopies(this) }
 
     val transcriber: Transcriber by lazy { Transcriber(this, cipher) }
 
@@ -200,6 +193,7 @@ class NtnGramApp : Application() {
         if (!voices.queue.value) return null
         network.acquire("vocale successivo")
         try {
+            val telegram = telegram
             val voice = telegram.nextVoice(done.chatId, done.topicId, done.messageId) ?: return null
             telegram.download(voice.fileId, 32)
             val path = telegram.files.mapNotNull { it[voice.fileId]?.path }.first()
@@ -211,8 +205,6 @@ class NtnGramApp : Application() {
             network.release(NetworkGate.SCREEN_GRACE_MS, "vocale successivo")
         }
     }
-
-    val drafts: Drafts by lazy { Drafts(this, cipher) }
 
     val mediaSaver: MediaSaver by lazy { MediaSaver(this) }
 }

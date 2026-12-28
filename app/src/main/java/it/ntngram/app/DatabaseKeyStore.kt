@@ -11,9 +11,10 @@ import java.security.SecureRandom
 // telefono il file del database non si può leggere (per esempio da un backup o da una copia dei file).
 // La chiave del Keystore non chiede lo sblocco dello schermo: le notifiche devono poter aprire
 // il database anche a telefono bloccato.
-class DatabaseKeyStore(private val context: Context) : DatabaseKeys {
-    private val prefs = context.getSharedPreferences("database", Context.MODE_PRIVATE)
-    private val keystore = KeystoreKey(ALIAS)
+// suffix distingue gli account; vuoto per il primo, i cui nomi e file non cambiano mai.
+class DatabaseKeyStore(context: Context, suffix: String, private val dataDir: File, private val topics: File) : DatabaseKeys {
+    private val prefs = context.getSharedPreferences("database$suffix", Context.MODE_PRIVATE)
+    private val keystore = KeystoreKey(ALIAS + suffix)
 
     override fun state(): DatabaseKeys.State = when {
         !prefs.contains(KEY_WRAPPED) -> DatabaseKeys.State.None
@@ -47,9 +48,9 @@ class DatabaseKeyStore(private val context: Context) : DatabaseKeys {
     fun reset() {
         prefs.edit().clear().apply()
         keystore.delete()
-        File(context.filesDir, "tdlib").deleteRecursively()
-        File(context.filesDir, "tdlib-files").deleteRecursively()
-        TopicFiles.folder(context).deleteRecursively()
+        File(dataDir, "tdlib").deleteRecursively()
+        File(dataDir, "tdlib-files").deleteRecursively()
+        topics.deleteRecursively()
     }
 
     private companion object {

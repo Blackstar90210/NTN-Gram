@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 // Le voci fissate in "Gestiti": restano solo su questo telefono e non toccano le fissate di "Chat".
 // Si salvano il numero della chat (gruppi e canali) o dell'utente (bot), nell'ordine scelto.
-class ManagedPins(context: Context) {
-    private val prefs = context.getSharedPreferences("gestiti", Context.MODE_PRIVATE)
+class ManagedPins(context: Context, suffix: String) {
+    private val prefs = context.getSharedPreferences("gestiti$suffix", Context.MODE_PRIVATE)
 
     private val _ids = MutableStateFlow(decodePins(prefs.getString(KEY, null)))
     val ids: StateFlow<List<Long>> = _ids.asStateFlow()

@@ -2,6 +2,12 @@
 <!-- Cartelle che l'app può condividere con le altre app per aprire video e documenti. -->
 <paths>
     <files-path name="telegram" path="tdlib-files/" />
+    <!-- Gli account aggiunti dopo il primo (Accounts.kt). -->
+    <files-path name="telegram-1" path="account1/tdlib-files/" />
+    <files-path name="telegram-2" path="account2/tdlib-files/" />
+    <files-path name="telegram-3" path="account3/tdlib-files/" />
+    <files-path name="telegram-4" path="account4/tdlib-files/" />
+    <files-path name="telegram-5" path="account5/tdlib-files/" />
     <!-- Il registro diagnostico (cartella interna dell'app) da condividere dalle Impostazioni. -->
     <files-path name="registro-interno" path="log/" />
     <!-- Le immagini incollate, in attesa di essere inviate. -->

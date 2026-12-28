@@ -52,13 +52,14 @@ class NotificationsSetting(context: Context) {
 
 // Chat (e argomento, 0 se non c'è) da aprire chiesti da fuori, per esempio toccando una notifica.
 object OpenChatRequest {
-    data class Request(val chatId: Long, val topicId: Int, val messageId: Long = 0L)
+    // account: il numero dell'account, null se è quello in uso.
+    data class Request(val chatId: Long, val topicId: Int, val messageId: Long = 0L, val account: Int? = null)
 
     private val _request = MutableStateFlow<Request?>(null)
     val request: StateFlow<Request?> = _request.asStateFlow()
 
-    fun request(chatId: Long, topicId: Int = 0, messageId: Long = 0L) {
-        _request.value = Request(chatId, topicId, messageId)
+    fun request(chatId: Long, topicId: Int = 0, messageId: Long = 0L, account: Int? = null) {
+        _request.value = Request(chatId, topicId, messageId, account)
     }
 
     fun consume() {

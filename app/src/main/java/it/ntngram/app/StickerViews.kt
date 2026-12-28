@@ -45,17 +45,19 @@ import java.util.zip.GZIPInputStream
 
 // Uno sticker: fermo (WebP), a disegni animati (TGS) o come video trasparente (WebM). Si scarica da solo, pesa poco.
 // moving: gli animati si muovono (in chat); altrimenti si vede il primo fotogramma (nel pannello).
+// onReady: il disegno c'è; non arriva se il file è rovinato.
 @Composable
-fun StickerView(media: Media, files: Map<Int, LocalFileState>, onDownload: (Int, Int) -> Unit, modifier: Modifier, moving: Boolean) {
+fun StickerView(media: Media, files: Map<Int, LocalFileState>, onDownload: (Int, Int) -> Unit, modifier: Modifier, moving: Boolean, onReady: () -> Unit = {}) {
     // Nel pannello, per gli sticker video basta l'anteprima di Telegram: decodificarne decine costerebbe batteria.
-    val previewOnly = !moving && media.mimeType == Media.STICKER_WEBM && media.previewFileId != null
-    val shownId = if (previewOnly) media.previewFileId!! else media.fileId
+    val shownId = stickerFileId(media, moving)
+    val previewOnly = shownId != media.fileId
     val path = files[shownId]?.path
     LaunchedEffect(shownId, path == null) {
         if (path == null) onDownload(shownId, if (moving) 16 else 1)
     }
     val side = if (moving) 512 else 256
     val still = rememberSticker(path, if (previewOnly) Media.STICKER_WEBP else media.mimeType, side)
+    LaunchedEffect(still != null) { if (still != null) onReady() }
     // Con "Risparmio batteria" gli sticker restano fermi, come le GIF.
     val saver by (LocalContext.current.applicationContext as NtnGramApp).saver.on.collectAsState()
     val animate = moving && !saver && path != null
@@ -81,6 +83,10 @@ fun StickerView(media: Media, files: Map<Int, LocalFileState>, onDownload: (Int,
 private fun Still(image: ImageBitmap?) {
     if (image != null) Image(image, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
 }
+
+// Il file che serve per mostrare lo sticker: quello completo o, per un video fermo, l'anteprima.
+internal fun stickerFileId(media: Media, moving: Boolean): Int =
+    media.previewFileId?.takeIf { !moving && media.mimeType == Media.STICKER_WEBM } ?: media.fileId
 
 // L'immagine ferma dello sticker, preparata fuori dal thread dell'interfaccia e tenuta in memoria.
 @Composable

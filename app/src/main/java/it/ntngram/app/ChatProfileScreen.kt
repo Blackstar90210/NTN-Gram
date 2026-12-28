@@ -1,5 +1,9 @@
 package it.ntngram.app
 
+import it.ntngram.app.tdlib.SecretState
+import it.ntngram.app.designsystem.ActionRow
+import it.ntngram.app.designsystem.LockIcon
+import androidx.compose.ui.text.font.FontFamily
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -85,7 +89,7 @@ import it.ntngram.app.tdlib.TelegramEngine
 import it.ntngram.app.tdlib.TextLink
 import kotlinx.coroutines.launch
 
-private enum class ProfilePage { Main, Media, Files, Links, AutoDelete }
+private enum class ProfilePage { Main, Media, Files, Links, AutoDelete, SecretKey }
 
 // I filtri della pagina "Foto e video".
 private val MediaFilters = listOf(
@@ -115,6 +119,7 @@ fun ChatProfileScreen(
     onOpenMessages: () -> Unit,
     // Dalla foto, dal file o dal link al messaggio che lo contiene.
     onShowMessage: (messageId: Long, topicId: Int) -> Unit,
+    onCloseSecret: () -> Unit,
     // Un membro del gruppo: si apre la sua scheda.
     onOpenProfile: (Long) -> Unit,
     // Un link toccato in un annuncio sopra un video.
@@ -138,9 +143,6 @@ fun ChatProfileScreen(
     // Video e documenti chiesti mentre non erano ancora scaricati: si aprono appena pronti.
     var pendingOpen by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
 
-    val profile by produceState<ChatProfile?>(null, chatId, reload) {
-        value = runCatching { telegram.chatProfile(chatId) }.getOrNull() ?: value
-    }
     val counts by produceState<ChatCounts?>(null, chatId) {
         value = runCatching { telegram.chatCounts(chatId) }.getOrNull()
     }
@@ -148,11 +150,20 @@ fun ChatProfileScreen(
 
     // Silenziata o no, contando anche la categoria: lo dice la lista chat.
     val chats by telegram.chats.collectAsState()
+    SecureScreen(telegram.hasProtectedContent(chatId))
     val archived by telegram.archivedChats.collectAsState()
-    val glyph = (context.applicationContext as NtnGramApp).glyph
-    val glyphChats by glyph.chats.collectAsState()
+    val glyph = (context.applicationContext as NtnGramApp).accounts.active.value.glyphChats
+    val glyphChats by glyph.ids.collectAsState()
     val summary = chats.firstOrNull { it.id == chatId } ?: archived.firstOrNull { it.id == chatId }
     val muted = summary?.muted ?: (mute?.let { it.mutedUntil != 0 } ?: false)
+    // La chiave di una chat segreta c'è solo da quando l'altra persona si collega.
+    val profile by produceState<ChatProfile?>(null, chatId, reload, summary?.secret) {
+        value = runCatching { telegram.chatProfile(chatId) }.getOrNull() ?: value
+    }
+    var secretAsk by remember { mutableStateOf(false) }
+    if (secretAsk) profile?.let { SecretStartDialog(chatId, it.title, onDismiss = { secretAsk = false }) }
+    var closeAsk by remember { mutableStateOf(false) }
+    if (closeAsk) SecretCloseDialog(onCloseSecret, onDismiss = { closeAsk = false })
 
     LaunchedEffect(files, pendingOpen) {
         val ready = pendingOpen.filterKeys { files[it]?.path != null }
@@ -299,13 +310,14 @@ fun ChatProfileScreen(
         ProfilePage.AutoDelete -> SubPage(tr(R.string.messaggi_a_tempo), { page = ProfilePage.Main }) {
             item {
                 val current = info?.autoDeleteTime ?: 0
+                val choices = if (info?.secret != null) SecretTimers.map { secretTimerLabel(it) to it } else AutoDeleteChoices
                 ChoiceRows(
-                    AutoDeleteChoices.map { it.first },
-                    AutoDeleteChoices.indexOfFirst { it.second == current },
+                    choices.map { it.first },
+                    choices.indexOfFirst { it.second == current },
                     onSelect = { index ->
                         page = ProfilePage.Main
                         scope.launch {
-                            runCatching { telegram.setAutoDelete(chatId, AutoDeleteChoices[index].second) }
+                            runCatching { telegram.setAutoDelete(chatId, choices[index].second) }
                             reload++
                         }
                     },
@@ -313,14 +325,38 @@ fun ChatProfileScreen(
             }
             item {
                 NtnText(
-                    tr(R.string.i_nuovi_messaggi_si_cancellano),
+                    tr(if (info?.secret != null) R.string.segreta_tempo_nota else R.string.i_nuovi_messaggi_si_cancellano),
                     NtnTheme.type.bodySmall,
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
                     color = NtnTheme.colors.textSecondary,
                 )
             }
         }
+        ProfilePage.SecretKey -> SubPage(tr(R.string.chiave_di_sicurezza), { page = ProfilePage.Main }) {
+            val key = info?.secretKey ?: return@SubPage
+            item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SecretKeyImage(key) } }
+            item {
+                NtnText(
+                    key.lines.joinToString("\n"),
+                    NtnTheme.type.body.copy(fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center),
+                    Modifier.fillMaxWidth().padding(top = 20.dp),
+                )
+            }
+            item {
+                NtnText(
+                    tr(R.string.chiave_nota, info.title),
+                    NtnTheme.type.bodySmall,
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp),
+                    color = NtnTheme.colors.textSecondary,
+                )
+            }
+        }
         ProfilePage.Main -> MainProfile(
+            onSecret = {
+                val open = info?.secretChatId
+                if (open != null) OpenChatRequest.request(open) else secretAsk = true
+            },
+            onCloseSecret = { closeAsk = true },
             info = info,
             counts = counts,
             mute = mute,
@@ -373,6 +409,8 @@ fun ChatProfileScreen(
 
 @Composable
 private fun MainProfile(
+    onSecret: () -> Unit,
+    onCloseSecret: () -> Unit,
     info: ChatProfile?,
     counts: ChatCounts?,
     mute: ChatMute?,
@@ -412,12 +450,20 @@ private fun MainProfile(
                 Modifier.padding(start = 24.dp, end = 28.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                NtnText(info.title, NtnTheme.type.title.copy(fontSize = 42.sp, lineHeight = 44.sp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NtnText(info.title, NtnTheme.type.title.copy(fontSize = 42.sp, lineHeight = 44.sp), Modifier.weight(1f, fill = false))
+                    if (info.secret != null) LockIcon(modifier = Modifier.padding(start = 10.dp).size(28.dp))
+                }
                 val subtitle = info.subtitle()
                 if (subtitle.isNotEmpty()) {
                     NtnText(subtitle, NtnTheme.type.bodySmall, color = colors.textSecondary)
                 }
             }
+        }
+
+        if (info.secret != null) {
+            secretRows(info, muted, onAskMute, onOpenPage, onCloseSecret)
+            return@LazyColumn
         }
 
         // Griglia del Meteo: cerchio invertito, quadrato, quadrato, cerchio.
@@ -457,7 +503,7 @@ private fun MainProfile(
         val showGlyph = glyphMatrixSupported && info.kind != ChatKind.Saved
         val showAutoDelete = info.kind == ChatKind.Private || info.kind == ChatKind.Group
         val showBlock = info.kind == ChatKind.Private
-        val settings = listOf(showNotifications, showGlyph, showAutoDelete, showBlock)
+        val settings = listOf(showNotifications, showGlyph, showAutoDelete, info.canStartSecret, showBlock)
         val lastSetting = settings.count { it } - 1
         fun position(row: Int) = settings.take(row).count { it }
         fun rowModifier(row: Int) = Modifier.padding(horizontal = 16.dp).padding(top = if (position(row) == 0) 0.dp else 2.dp)
@@ -498,6 +544,18 @@ private fun MainProfile(
             }
         }
 
+        if (info.canStartSecret) {
+            item {
+                SettingRow(
+                    tr(R.string.chat_segreta),
+                    tr(if (info.secretChatId != null) R.string.segreta_aperta_qui else R.string.segreta_solo_voi),
+                    rowModifier(3),
+                    groupShape(position(3), lastSetting),
+                    onClick = onSecret,
+                )
+            }
+        }
+
         if (showBlock) {
             item {
                 SettingRow(
@@ -507,8 +565,8 @@ private fun MainProfile(
                         blockAsk -> tr(R.string.tocca_di_nuovo_per_bloccarlo)
                         else -> tr(R.string.se_lo_blocchi_non_potra)
                     },
-                    rowModifier(3),
-                    groupShape(position(3), lastSetting),
+                    rowModifier(4),
+                    groupShape(position(4), lastSetting),
                     checked = info.blocked,
                     onClick = onToggleBlock,
                 )
@@ -538,6 +596,55 @@ private fun MainProfile(
                 ) { onOpenMember(member.userId) }
             }
         }
+    }
+}
+
+// La scheda di una chat segreta: le sue impostazioni, e il modo di chiuderla.
+private fun LazyListScope.secretRows(
+    info: ChatProfile,
+    muted: Boolean,
+    onAskMute: () -> Unit,
+    onOpenPage: (ProfilePage) -> Unit,
+    onCloseSecret: () -> Unit,
+) {
+    val open = info.secret != SecretState.Closed
+    val last = if (!open) 0 else if (info.secretKey != null) 2 else 1
+    val row = Modifier.padding(horizontal = 16.dp)
+    item { Label(tr(R.string.impostazioni)) }
+    if (open) {
+        item {
+            SettingRow(
+                tr(R.string.messaggi_a_tempo),
+                if (info.autoDeleteTime > 0) tr(R.string.segreta_dopo_la_lettura, secretTimerLabel(info.autoDeleteTime)) else tr(R.string.disattivati),
+                row,
+                groupShape(0, last),
+                // Il tempo si può cambiare solo quando l'altra persona c'è.
+                onClick = if (info.secret == SecretState.Ready) ({ onOpenPage(ProfilePage.AutoDelete) }) else null,
+            )
+        }
+    }
+    if (open && info.secretKey != null) {
+        item {
+            SettingRow(tr(R.string.chiave_di_sicurezza), tr(R.string.chiave_sottotitolo), row.padding(top = 2.dp), groupShape(1, last), onClick = { onOpenPage(ProfilePage.SecretKey) })
+        }
+    }
+    item {
+        SettingRow(
+            tr(R.string.notifiche),
+            tr(if (muted) R.string.silenziate else R.string.segreta_notifiche),
+            row.padding(top = if (open) 2.dp else 0.dp),
+            groupShape(last, last),
+            checked = !muted,
+            onClick = onAskMute,
+        )
+    }
+    item {
+        ActionRow(
+            tr(if (open) R.string.segreta_chiudi else R.string.elimina_la_chat),
+            onClick = onCloseSecret,
+            modifier = row.padding(top = 24.dp),
+            color = NtnTheme.colors.danger,
+        )
     }
 }
 
@@ -750,7 +857,7 @@ private fun SettingRow(
     }
 }
 
-private fun ChatProfile.subtitle(): String = when (kind) {
+private fun ChatProfile.subtitle(): String = if (secret != null) tr(R.string.segreta_solo_qui) else when (kind) {
     ChatKind.Private -> listOfNotNull(username?.let { "@$it" }, presence.label().takeIf { it.isNotEmpty() }).joinToString(" · ")
     ChatKind.Group -> listOfNotNull(
         username?.let { "@$it" },

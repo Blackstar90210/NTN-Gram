@@ -271,6 +271,7 @@ private fun AdText(ad: Ad, actions: AdActions, size: Int, modifier: Modifier = M
         styledText(ad.text, ad.links, ad.styles, color, revealed, { revealed = revealed + it }, { actions.openText(ad, it) }),
         modifier,
         style = NtnTheme.type.body.copy(fontSize = size.sp, lineHeight = (size + 5).sp, color = color),
+        inlineContent = customEmojiContent(ad.styles, color, size.sp),
     )
 }
 

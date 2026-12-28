@@ -1,5 +1,9 @@
 package it.ntngram.app
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.Window
 import android.view.WindowManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -8,8 +12,10 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,6 +54,39 @@ fun ViewerDialog(onClose: () -> Unit, secure: Boolean = false, content: @Composa
         }
         content()
     }
+}
+
+// Quante schermate, in questo momento, chiedono la protezione: passando da una all'altra ce ne sono due insieme.
+private val secureHolds = java.util.WeakHashMap<Window, Int>()
+
+// Contenuti protetti: niente screenshot, registrazioni dello schermo o anteprima tra le app recenti.
+// Le finestre aperte sopra (foto, video, menu) seguono da sole questa.
+@Composable
+fun SecureScreen(active: Boolean) {
+    val context = LocalContext.current
+    DisposableEffect(context, active) {
+        val window = if (active) context.activity()?.window else null
+        if (window != null) {
+            secureHolds[window] = (secureHolds[window] ?: 0) + 1
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            if (window != null) {
+                val left = (secureHolds[window] ?: 1) - 1
+                secureHolds[window] = left
+                if (left <= 0) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+    }
+}
+
+private fun Context.activity(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }
 
 // Lo spazio della barra di stato resta anche quando è nascosta, così i pulsanti in alto non si spostano.

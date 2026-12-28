@@ -13,12 +13,29 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.text.Normalizer
 
-// Le chat che, quando scrivono, accendono la loro iniziale sulla Glyph Matrix.
+// Le chat di un account che, quando scrivono, accendono la loro iniziale sulla Glyph Matrix.
+class GlyphChats(context: Context, suffix: String) {
+    private val prefs = context.getSharedPreferences("glyph", Context.MODE_PRIVATE)
+    private val key = "chat$suffix"
+
+    private val _ids = MutableStateFlow(prefs.getStringSet(key, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet())
+    val ids: StateFlow<Set<Long>> = _ids.asStateFlow()
+
+    fun set(chatId: Long, on: Boolean) {
+        val updated = if (on) _ids.value + chatId else _ids.value - chatId
+        prefs.edit().putStringSet(key, updated.map { it.toString() }.toSet()).apply()
+        _ids.value = updated
+    }
+
+    fun clear() {
+        prefs.edit().remove(key).apply()
+        _ids.value = emptySet()
+    }
+}
+
+// Come si accende la Glyph Matrix: vale per tutti gli account.
 class GlyphSetting(context: Context) {
     private val prefs = context.getSharedPreferences("glyph", Context.MODE_PRIVATE)
-
-    private val _chats = MutableStateFlow(read())
-    val chats: StateFlow<Set<Long>> = _chats.asStateFlow()
 
     // Per quanti secondi resta accesa l'iniziale; 0 = finché c'è la notifica.
     private val _seconds = MutableStateFlow(prefs.getInt(KEY_SECONDS, 6))
@@ -48,23 +65,7 @@ class GlyphSetting(context: Context) {
         _contrast.value = clamped
     }
 
-    // "Esci": le chat scelte erano dell'account di prima.
-    fun clearChats() {
-        prefs.edit().remove(KEY).apply()
-        _chats.value = emptySet()
-    }
-
-    fun set(chatId: Long, on: Boolean) {
-        val updated = if (on) _chats.value + chatId else _chats.value - chatId
-        prefs.edit().putStringSet(KEY, updated.map { it.toString() }.toSet()).apply()
-        _chats.value = updated
-    }
-
-    private fun read(): Set<Long> =
-        prefs.getStringSet(KEY, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-
     private companion object {
-        const val KEY = "chat"
         const val KEY_SECONDS = "secondi"
         const val KEY_PHOTO = "foto"
         const val KEY_CONTRAST = "contrasto"

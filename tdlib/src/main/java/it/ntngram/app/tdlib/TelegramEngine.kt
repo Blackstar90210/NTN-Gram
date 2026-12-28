@@ -1,5 +1,6 @@
 package it.ntngram.app.tdlib
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,12 +23,18 @@ data class TelegramConfig(
     val appVersion: String,
     // Dove sta la chiave che cifra il database; null = database in chiaro (solo per le prove).
     val keys: DatabaseKeys? = null,
-    // Dopo l'uscita, quando TDLib si è chiusa e prima che ne parta un'altra: l'app cancella i file rimasti.
-    val onLoggedOut: (() -> Unit)? = null,
+    // Dopo l'uscita, quando TDLib si è chiusa: l'app cancella i file rimasti. Risponde vero se deve ripartirne
+    // un'altra, pronta per un nuovo accesso; falso se l'account è stato tolto e questo collegamento è finito.
+    val onLoggedOut: (() -> Boolean)? = null,
     // I percorsi dei file di un messaggio arrivato a Telegram: le copie fatte per l'invio non servono più.
     val onFilesSent: ((List<String>) -> Unit)? = null,
     // Dove tenere le liste degli argomenti; null = solo in memoria.
     val topics: TopicStorage? = null,
+    // Se questo telefono può avere chat segrete. Con il sì, TDLib accetta da sola quelle aperte dagli altri.
+    // Si legge a ogni avvio di TDLib: per cambiarlo c'è restart().
+    val secretChats: () -> Boolean = { false },
+    // Il numero con cui Telegram indica questo account nei push: serve quando gli account sono più di uno.
+    val onPushReceiver: ((Long) -> Unit)? = null,
 )
 
 // La chiave del database di TDLib, custodita dal telefono (Android Keystore, vedi l'app).
@@ -74,7 +81,7 @@ sealed interface Authorization {
     data object Other : Authorization
 }
 
-data class Account(val firstName: String, val lastName: String, val username: String?, val phoneNumber: String, val photo: AvatarPhoto? = null)
+data class Account(val firstName: String, val lastName: String, val username: String?, val phoneNumber: String, val photo: AvatarPhoto? = null, val userId: Long = 0L)
 
 data class TelegramStatus(
     val tdlibVersion: String? = null,
@@ -253,6 +260,9 @@ class TelegramEngine(private val config: TelegramConfig) {
     private val fileStore = FileStore()
     private val outgoing = OutgoingFiles()
 
+    // Le emoji personalizzate di messaggi e reazioni.
+    val customEmojis = CustomEmojis({ client }, fileStore)
+
     private val notificationStore = NotificationStore(chatStore) { client }
 
     // Le notifiche dei messaggi da mostrare, per gruppo di notifiche di TDLib.
@@ -299,6 +309,7 @@ class TelegramEngine(private val config: TelegramConfig) {
     // Le notifiche push di Firebase: il token del telefono si registra su Telegram, e ogni
     // push che arriva si passa a TDLib, che lo decifra e prepara le notifiche come sempre.
     private var pushToken: String? = null
+    private var otherUsers = LongArray(0)
     private val pendingPushes = ArrayList<Pair<String, () -> Unit>>()
     // TDLib ha finito l'accesso e può ricevere push.
     private var pushReady = false
@@ -306,9 +317,13 @@ class TelegramEngine(private val config: TelegramConfig) {
     private val _push = MutableStateFlow(PushStatus())
     val push: StateFlow<PushStatus> = _push.asStateFlow()
 
+    // others: gli utenti degli altri account su questo telefono. Senza dirlo, Telegram manderebbe i push solo
+    // all'ultimo account registrato.
     @Synchronized
-    fun registerPush(token: String) {
+    fun registerPush(token: String, others: LongArray = LongArray(0)) {
+        if (token == pushToken && others.contentEquals(otherUsers)) return
         pushToken = token
+        otherUsers = others
         _push.update { it.copy(hasToken = true, registered = false, error = null) }
         if (pushReady) sendPushRegistration()
     }
@@ -330,13 +345,14 @@ class TelegramEngine(private val config: TelegramConfig) {
 
     private fun sendPushRegistration() {
         val token = pushToken ?: return
-        val request = TdApi.RegisterDevice(TdApi.DeviceTokenFirebaseCloudMessaging(token, true), LongArray(0))
+        val request = TdApi.RegisterDevice(TdApi.DeviceTokenFirebaseCloudMessaging(token, true), otherUsers)
         client.send(request) { result ->
             if (result is TdApi.Error) {
                 Diag.log("Registrazione push non riuscita: ${result.code} ${result.message}")
                 _push.update { it.copy(error = "${result.code} ${result.message}") }
             } else {
                 Diag.log("Registrazione push riuscita")
+                (result as? TdApi.PushReceiverId)?.let { config.onPushReceiver?.invoke(it.id) }
                 _push.update { it.copy(registered = true, error = null) }
             }
         }
@@ -437,6 +453,12 @@ class TelegramEngine(private val config: TelegramConfig) {
     @Volatile
     private var networkOn = true
 
+    @Volatile
+    private var shownOnline = true
+
+    @Volatile
+    private var restarting = false
+
     fun setNetwork(on: Boolean) {
         networkOn = on
         sendNetworkType()
@@ -446,6 +468,30 @@ class TelegramEngine(private val config: TelegramConfig) {
         val type = if (networkOn) TdApi.NetworkTypeOther() else TdApi.NetworkTypeNone()
         client.send(TdApi.SetNetworkType(type)) {}
     }
+
+    // Solo l'account che si sta usando risulta in linea alle altre persone.
+    fun setOnline(online: Boolean) {
+        shownOnline = online
+        sendOnline()
+    }
+
+    private fun sendOnline() {
+        client.send(TdApi.SetOption("online", TdApi.OptionValueBoolean(shownOnline))) {}
+    }
+
+    // Chiude TDLib e la riapre sullo stesso database, per esempio per accendere o spegnere le chat segrete.
+    // L'accesso resta: finisce quando l'account è di nuovo pronto.
+    suspend fun restart() {
+        val before = _status.value.authorization
+        if (before != Authorization.Ready) return
+        restarting = true
+        _status.update { it.copy(authorization = Authorization.Starting) }
+        client.send(TdApi.Close()) {}
+        status.first { it.authorization == Authorization.Ready }
+    }
+
+    // L'account non serve più senza essere mai entrati: TDLib si chiude e onLoggedOut toglie i suoi file.
+    fun discard() = client.send(TdApi.Close()) {}
 
     suspend fun setPhoneNumber(phoneNumber: String) {
         send(TdApi.SetAuthenticationPhoneNumber(phoneNumber, null))
@@ -526,6 +572,22 @@ class TelegramEngine(private val config: TelegramConfig) {
 
     suspend fun setChatBlocked(chatId: Long, blocked: Boolean) = client.setChatBlocked(chatId, blocked)
 
+    // I contenuti della chat sono protetti: niente screenshot, copia e inoltro.
+    fun hasProtectedContent(chatId: Long): Boolean = chatStore.chat(chatId)?.hasProtectedContent == true || chatStore.isSecret(chatId)
+
+    fun isSecret(chatId: Long): Boolean = chatStore.isSecret(chatId)
+
+    fun hasOpenSecretChats(): Boolean = chatStore.hasOpenSecretChats()
+
+    // Apre una chat segreta con una persona, o ritrova quella già aperta.
+    suspend fun createSecretChat(userId: Long): Long = chatStore.secretChatWith(userId) ?: client.createSecretChat(userId)
+
+    // La persona di una chat privata, 0 se non è una chat privata.
+    fun userOf(chatId: Long): Long = (chatStore.chat(chatId)?.type as? TdApi.ChatTypePrivate)?.userId ?: 0L
+
+    // Chiude la chat segreta e ne cancella i messaggi da questo telefono.
+    suspend fun closeSecretChat(chatId: Long) = client.closeSecretChat(chatStore, chatId)
+
     suspend fun chatProfile(chatId: Long): ChatProfile = client.chatProfile(chatStore, chatId)
 
     suspend fun chatCounts(chatId: Long): ChatCounts = client.chatCounts(chatId)
@@ -541,7 +603,7 @@ class TelegramEngine(private val config: TelegramConfig) {
         client.send(TdApi.OpenMessageContent(chatId, messageId)) {}
     }
 
-    suspend fun canSave(chatId: Long, messageId: Long): Boolean = client.canSave(chatId, messageId)
+    suspend fun canSave(chatId: Long, messageId: Long): Boolean = !chatStore.isSecret(chatId) && client.canSave(chatId, messageId)
 
     suspend fun sharedMedia(chatId: Long, only: MediaFilter = MediaFilter.All, from: Long = 0L): SharedMediaPage =
         client.sharedMedia(fileStore, chatId, only = only, from = from)
@@ -726,6 +788,7 @@ class TelegramEngine(private val config: TelegramConfig) {
                 loadChats(TdApi.ChatListMain())
                 loadChats(TdApi.ChatListArchive())
                 onAuthorizationReady()
+                if (!shownOnline) sendOnline()
                 // Senza queste opzioni TDLib non prepara le notifiche.
                 client.send(TdApi.SetOption("notification_group_count_max", TdApi.OptionValueInteger(25))) {}
                 client.send(TdApi.SetOption("notification_group_size_max", TdApi.OptionValueInteger(10))) {}
@@ -735,15 +798,19 @@ class TelegramEngine(private val config: TelegramConfig) {
                 synchronized(this) { pushReady = false }
                 chatStore.clear()
                 fileStore.clear()
+                customEmojis.clear()
                 outgoing.clear()
                 notificationStore.clear()
                 topicCache.clear()
                 savedTopics.clear()
                 _ownedBots.value = null
                 synchronized(preparedTopics) { preparedTopics.clear() }
-                runCatching { config.onLoggedOut?.invoke() }
-                client = createClient()
-                if (!networkOn) sendNetworkType()
+                val again = if (restarting) true else runCatching { config.onLoggedOut?.invoke() }.getOrNull() ?: true
+                restarting = false
+                if (again) {
+                    client = createClient()
+                    if (!networkOn) sendNetworkType()
+                }
             }
         }
         _status.update {
@@ -786,7 +853,7 @@ class TelegramEngine(private val config: TelegramConfig) {
             useFileDatabase = true
             useChatInfoDatabase = true
             useMessageDatabase = true
-            useSecretChats = false
+            useSecretChats = config.secretChats()
             apiId = config.apiId
             apiHash = config.apiHash
             systemLanguageCode = config.languageCode
@@ -822,6 +889,10 @@ class TelegramEngine(private val config: TelegramConfig) {
         }
     }
 }
+
+// A quale account è destinato un push (vedi TelegramConfig.onPushReceiver); 0 se non si capisce.
+fun pushReceiver(payload: String): Long =
+    runCatching { (Client.execute(TdApi.GetPushReceiverId(payload)) as? TdApi.PushReceiverId)?.id }.getOrNull() ?: 0L
 
 // Manda una richiesta a TDLib e aspetta la risposta senza bloccare chi chiama.
 internal suspend fun <T : TdApi.Object> Client.query(function: TdApi.Function<T>): T =
@@ -874,4 +945,5 @@ private fun TdApi.User.toAccount() = Account(
     username = usernames?.activeUsernames?.firstOrNull(),
     phoneNumber = phoneNumber,
     photo = profilePhoto.toAvatar(),
+    userId = id,
 )

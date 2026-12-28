@@ -1,5 +1,13 @@
 package it.ntngram.app
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
+import it.ntngram.app.tdlib.StyledText
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -78,15 +86,15 @@ const val ALBUM_MAX = 10
 @Composable
 fun SendPreview(
     items: androidx.compose.runtime.snapshots.SnapshotStateList<OutgoingFile>,
-    initialCaption: String,
+    initialCaption: StyledText,
     // Se in questa chat si possono inviare foto e video che si autodistruggono.
     canTime: Boolean,
     onClose: () -> Unit,
     onAdd: () -> Unit,
-    onSend: (items: List<OutgoingFile>, caption: String, asAlbum: Boolean, original: Boolean, timer: Int) -> Unit,
+    onSend: (items: List<OutgoingFile>, caption: StyledText, asAlbum: Boolean, original: Boolean, timer: Int) -> Unit,
 ) {
     val colors = NtnTheme.colors
-    var caption by remember { mutableStateOf(initialCaption) }
+    val caption = remember { MessageField(initialCaption) }
     var asAlbum by remember { mutableStateOf(true) }
     var original by remember { mutableStateOf(false) }
     var timer by remember { mutableStateOf(SEND_NORMAL) }
@@ -237,7 +245,7 @@ fun SendPreview(
             ) {
                 val showTimer = timeable && !original
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    NtnTextField(caption, { caption = it }, tr(R.string.aggiungi_didascalia), endPadding = if (showTimer) 60.dp else 24.dp)
+                    CaptionField(caption, endPadding = if (showTimer) 60.dp else 24.dp)
                     if (showTimer) TimerButton(timer) { timer = it }
                 }
                 Spacer(Modifier.width(8.dp))
@@ -247,7 +255,7 @@ fun SendPreview(
                         .clip(CircleShape)
                         .background(colors.inverse)
                         .clickable(role = Role.Button) {
-                            if (items.isNotEmpty()) onSend(items.toList(), caption, asAlbum && !timed, original && !documents && !timed, timer)
+                            if (items.isNotEmpty()) onSend(items.toList(), caption.styled, asAlbum && !timed, original && !documents && !timed, timer)
                         }
                         .semantics { contentDescription = tr(R.string.invia) },
                     contentAlignment = Alignment.Center,
@@ -364,3 +372,32 @@ private fun loadThumbnail(context: Context, uri: Uri, maxSide: Int): ImageBitmap
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }?.asImageBitmap()
     }
 }.getOrNull()
+
+// Il campo della didascalia, uguale agli altri ma con la formattazione.
+@Composable
+private fun CaptionField(field: MessageField, endPadding: Dp) {
+    val colors = NtnTheme.colors
+    val style = NtnTheme.type.body
+    FormatMenu(field.state) { menu -> BasicTextField(
+        state = field.state,
+        modifier = menu.fillMaxWidth(),
+        inputTransformation = ReplacedFormat,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = style.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.text),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        decorator = TextFieldDecorator { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(colors.raised, RoundedCornerShape(28.dp))
+                    .padding(start = 24.dp, end = endPadding),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (field.state.text.isEmpty()) NtnText(tr(R.string.aggiungi_didascalia), style, color = colors.textSecondary, maxLines = 1)
+                inner()
+            }
+        },
+    ) }
+}

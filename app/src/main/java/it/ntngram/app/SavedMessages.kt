@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import it.ntngram.app.tdlib.StyledText
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -61,10 +64,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -85,11 +90,14 @@ import it.ntngram.app.tdlib.ChatSummary
 import it.ntngram.app.tdlib.ContentKind
 import it.ntngram.app.tdlib.Conversation
 import it.ntngram.app.tdlib.LinkKind
+import it.ntngram.app.tdlib.LinkPreviewInfo
 import it.ntngram.app.tdlib.LocalFileState
 import it.ntngram.app.tdlib.MessageItem
 import it.ntngram.app.tdlib.SendState
+import it.ntngram.app.tdlib.StyleKind
 import it.ntngram.app.tdlib.TelegramEngine
 import it.ntngram.app.tdlib.TextLink
+import it.ntngram.app.tdlib.TextStyleSpan
 import kotlin.math.roundToInt
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -457,13 +465,13 @@ private fun SavedCard(
     }
 }
 
-// Cosa si vede nel box chiuso: l'anteprima di foto e video, un riquadro per vocali e file, poi testo e ora.
+// Cosa si vede nel box chiuso: l'anteprima di foto e video, un riquadro per vocali e file, poi testo formattato,
+// anteprima del link e ora.
 @Composable
 private fun CardContent(box: SavedBox, files: Map<Int, LocalFileState>, onDownload: (Int, Int) -> Unit) {
     val colors = NtnTheme.colors
     val message = box.message
     val media = message.media
-    val body = maskSpoilers(message.text, message.styles)
     val visual = media != null && message.kind in Visual
     if (visual) {
         // Un album mostra le prime tre foto, con quante ne restano.
@@ -499,15 +507,27 @@ private fun CardContent(box: SavedBox, files: Map<Int, LocalFileState>, onDownlo
         }
         Column(Modifier.weight(1f)) {
             val text = when {
-                visual -> body
+                visual -> boxText("", message)
                 message.kind == ContentKind.Voice && media != null ->
-                    "${tr(R.string.messaggio_vocale)} · ${formatDuration(media.duration)}" + if (body.isBlank()) "" else "\n$body"
+                    boxText("${tr(R.string.messaggio_vocale)} · ${formatDuration(media.duration)}", message, "\n")
                 message.kind == ContentKind.File && media != null ->
-                    media.fileName.ifEmpty { "File" } + if (body.isBlank() || body == media.fileName) "" else "\n$body"
-                else -> describe(message.kind, body).ifBlank { tr(R.string.messaggio) }
+                    media.fileName.ifEmpty { "File" }.let { if (message.text == media.fileName) StyledText(it) else boxText(it, message, "\n") }
+                else -> boxText(message.kind.label().orEmpty(), message, " · ").let { if (it.text.isBlank()) StyledText(tr(R.string.messaggio)) else it }
             }
-            if (text.isNotBlank()) {
-                NtnText(text, NtnTheme.type.body, maxLines = 4)
+            if (text.text.isNotBlank()) {
+                BasicText(
+                    remember(text, colors.text) {
+                        styledText(text.text, emptyList(), text.styles, colors.text, emptySet(), {}, {}, interactive = false)
+                    },
+                    style = NtnTheme.type.body.copy(color = colors.text),
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    inlineContent = customEmojiContent(text.styles, colors.text, NtnTheme.type.body.fontSize),
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+            boxPreview(message)?.let { preview ->
+                BoxLinkPreview(preview, files, onDownload, Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(6.dp))
             }
             val failed = box.members.any { it.sendState == SendState.Failed }
@@ -521,6 +541,58 @@ private fun CardContent(box: SavedBox, files: Map<Int, LocalFileState>, onDownlo
                 NtnTheme.type.bodySmall.copy(fontSize = 12.sp),
                 color = if (failed) colors.danger else colors.textSecondary,
             )
+        }
+    }
+}
+
+// Il testo del box chiuso con la sua formattazione, dopo un'eventuale etichetta ("Messaggio vocale · 0:48").
+// I link sono solo sottolineati: il tocco apre il box, non il sito.
+internal fun boxText(label: String, message: MessageItem, separator: String = ""): StyledText {
+    if (message.text.isBlank()) return StyledText(label)
+    val before = if (label.isEmpty()) "" else label + separator
+    val links = message.links.filterNot { it.underSpoiler(message.styles) }.map { TextStyleSpan(it.start, it.end, StyleKind.Underline) }
+    return StyledText(
+        before + message.text,
+        (message.styles + links).map { it.copy(start = it.start + before.length, end = it.end + before.length) },
+    )
+}
+
+// L'anteprima da mostrare nel box chiuso. Se il link è sotto uno spoiler resta nascosta: direbbe cosa c'è sotto.
+internal fun boxPreview(message: MessageItem): LinkPreviewInfo? = message.preview?.takeIf { preview ->
+    (preview.title.isNotBlank() || preview.description.isNotBlank() || preview.photo != null) &&
+        message.links.none { it.kind == LinkKind.Url && it.underSpoiler(message.styles) }
+}
+
+private fun TextLink.underSpoiler(styles: List<TextStyleSpan>): Boolean =
+    styles.any { it.kind == StyleKind.Spoiler && it.start < end && it.end > start }
+
+// Il nome del sito, oppure il suo indirizzo se Telegram non lo manda.
+internal fun siteLabel(preview: LinkPreviewInfo): String =
+    preview.siteName.ifBlank { webUri(preview.url).substringAfter("://").substringBefore('/').removePrefix("www.") }
+
+// L'anteprima compatta di un link: foto piccola di lato, sito e titolo. Non si tocca da sola: apre il box.
+@Composable
+private fun BoxLinkPreview(preview: LinkPreviewInfo, files: Map<Int, LocalFileState>, onDownload: (Int, Int) -> Unit, modifier: Modifier) {
+    val colors = NtnTheme.colors
+    val photo = preview.photo
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(colors.quote, RoundedCornerShape(12.dp))
+            .padding(horizontal = if (photo != null) 8.dp else 12.dp, vertical = if (photo != null) 8.dp else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (photo != null) {
+            val image = rememberImage(previewPath(ContentKind.Photo, photo, files, false, onDownload), photo.miniThumbnail, 256)
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(colors.raised)) {
+                if (image != null) Image(image, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            NtnText(siteLabel(preview).uppercase(), NtnTheme.type.label.copy(fontSize = 11.sp), maxLines = 1)
+            val title = preview.title.ifBlank { preview.description }
+            if (title.isNotBlank()) NtnText(title, NtnTheme.type.body.copy(fontSize = 15.sp, lineHeight = 20.sp), maxLines = 2)
         }
     }
 }
@@ -587,6 +659,7 @@ private fun SavedBoxDialog(
             Toast.makeText(context, tr(R.string.nessuna_app_apre), Toast.LENGTH_LONG).show()
         }
     }
+    var reading by rememberSaveable(message.id) { mutableStateOf(false) }
     fun open() {
         if (media == null) return
         val viewer = viewerFor(message.kind, media)
@@ -654,7 +727,7 @@ private fun SavedBoxDialog(
                         color = colors.textSecondary,
                     )
                 }
-                val label = message.kind.label()
+                val label = message.kind.label().takeIf { message.article == null }
                 when {
                     box.album != null -> AlbumGrid(box.members, files, onDownload, onOpen = { openAlbum = it }, edge = false, modifier = Modifier.fillMaxWidth())
                     media != null && message.kind == ContentKind.Voice -> BoxPanel {
@@ -686,13 +759,18 @@ private fun SavedBoxDialog(
                     label != null -> NtnText(label.uppercase(), type.label, Modifier.padding(horizontal = 8.dp), color = colors.textSecondary)
                 }
                 // Il nome del file è già nella sua riga, e il testo di uno sticker è la sua emoji.
-                val body = if (message.kind == ContentKind.Sticker || message.kind == ContentKind.File && message.text == media?.fileName) "" else message.text
+                val article = message.article?.takeIf { !it.short }
+                if (article != null) {
+                    ArticleCard(article, colors.text, colors.textSecondary, colors.dialogButton, files, onDownload, Modifier.padding(horizontal = 8.dp)) { reading = true }
+                }
+                val body = if (article != null || message.kind == ContentKind.Sticker || message.kind == ContentKind.File && message.text == media?.fileName) "" else message.text
                 if (body.isNotBlank()) {
                     var revealed by remember(message.id) { mutableStateOf(emptySet<Int>()) }
                     BasicText(
                         styledText(body, message.links, message.styles, colors.text, revealed, { revealed = revealed + it }, { link -> close { onLink(link) } }),
                         Modifier.padding(horizontal = 8.dp),
                         style = type.body.copy(fontSize = 17.sp, lineHeight = 25.sp, color = colors.text),
+                        inlineContent = customEmojiContent(message.styles, colors.text, 17.sp, moving = true),
                     )
                 }
                 message.preview?.let { preview ->
@@ -725,6 +803,23 @@ private fun SavedBoxDialog(
         }
     }
 
+    val opened = message.article
+    if (reading && opened != null) {
+        ArticleDialog(onClose = { reading = false }) {
+            ArticlePage(
+                message.id, opened, tr(R.string.messaggi_salvati), message.date, files, onDownload,
+                load = { conversation.fullArticle(message.id) },
+                canSave = conversation::canSave,
+                onLink = { link ->
+                    if (link.staysOnPage()) onLink(link) else {
+                        reading = false
+                        close { onLink(link) }
+                    }
+                },
+                onBack = { reading = false },
+            )
+        }
+    }
     openAlbum?.let { start ->
         AlbumViewer(
             box.members.toShared(), start, files, onDownload,
@@ -761,8 +856,8 @@ private const val CAPTION_MAX = 1024
 // Salva un appunto con i suoi allegati. Falso se qualche file non si è potuto leggere.
 private suspend fun sendNote(context: Context, conversation: Conversation, note: NewNote): Boolean {
     val attached = note.files.isNotEmpty() || note.voice != null
-    val apart = attached && note.text.length > CAPTION_MAX
-    val caption = if (apart) "" else note.text
+    val apart = attached && note.text.text.length > CAPTION_MAX
+    val caption = if (apart) StyledText("") else note.text
     var complete = true
     var captionSent = !apart
     when {
@@ -775,6 +870,6 @@ private suspend fun sendNote(context: Context, conversation: Conversation, note:
         }
         else -> captionSent = false
     }
-    if (!captionSent && note.text.isNotBlank()) conversation.send(note.text)
+    if (!captionSent && note.text.text.isNotBlank()) conversation.send(note.text)
     return complete
 }

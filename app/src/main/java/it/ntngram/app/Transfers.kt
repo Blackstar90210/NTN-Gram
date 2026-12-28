@@ -1,5 +1,10 @@
 package it.ntngram.app
 
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.Flow
 import android.app.Activity
 import android.app.Application
 import android.app.Notification
@@ -55,17 +60,22 @@ class Transfers(private val app: NtnGramApp) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val manager = app.getSystemService(NotificationManager::class.java)
-    private val wanted = HashMap<Int, Wanted>()
+    // I numeri dei file valgono solo dentro il loro account.
+    private data class FileKey(val slot: AccountSlot, val fileId: Int)
+
+    private val wanted = HashMap<FileKey, Wanted>()
     private val lock = app.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ntngram:file")
         .apply { setReferenceCounted(false) }
 
     // I download fermati con la X: quello automatico non li fa ripartire.
-    private val _stopped = MutableStateFlow<Set<Int>>(emptySet())
-    val stopped: StateFlow<Set<Int>> = _stopped.asStateFlow()
+    private val _stopped = MutableStateFlow<Set<FileKey>>(emptySet())
+
+    fun stopped(slot: AccountSlot): Flow<Set<Int>> =
+        _stopped.map { keys -> keys.filter { it.slot == slot }.map { it.fileId }.toSet() }.distinctUntilChanged()
 
     // Gli invii che stanno ancora copiando i file, prima che il messaggio compaia nella chat.
-    private val preparing = HashSet<Job>()
+    private val preparing = HashMap<Job, AccountSlot>()
     private val copiedBytes = AtomicLong()
 
     private var visible = 0
@@ -95,21 +105,29 @@ class Transfers(private val app: NtnGramApp) {
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
         })
-        scope.launch { combine(app.telegram.files, app.telegram.outgoingFiles) { _, _ -> }.collect { progress() } }
-    }
-
-    fun download(fileId: Int, priority: Int) {
-        if (priority >= USER_DOWNLOAD) {
-            wanted[fileId] = Wanted(SystemClock.elapsedRealtime())
-            _stopped.update { it - fileId }
+        scope.launch {
+            app.accounts.slots.collectLatest { slots ->
+                merge(*slots.flatMap { listOf(it.telegram.files.map {}, it.telegram.outgoingFiles.map {}) }.toTypedArray()).collect { progress() }
+            }
         }
-        app.telegram.download(fileId, priority)
     }
 
-    fun cancel(fileId: Int) {
-        wanted.remove(fileId)
-        _stopped.update { it + fileId }
-        app.telegram.cancelDownload(fileId)
+    // Le pagine mostrano sempre l'account in uso: i file che chiedono sono suoi.
+    fun download(fileId: Int, priority: Int) {
+        val key = FileKey(app.accounts.active.value, fileId)
+        if (priority >= USER_DOWNLOAD) {
+            wanted[key] = Wanted(SystemClock.elapsedRealtime())
+            _stopped.update { it - key }
+        }
+        key.slot.telegram.download(fileId, priority)
+    }
+
+    fun cancel(fileId: Int) = cancel(FileKey(app.accounts.active.value, fileId))
+
+    private fun cancel(key: FileKey) {
+        wanted.remove(key)
+        _stopped.update { it + key }
+        key.slot.telegram.cancelDownload(key.fileId)
     }
 
     // Prepara e invia dei file. Va avanti anche chiudendo la chat o uscendo dall'app: un video pesante può
@@ -120,8 +138,8 @@ class Transfers(private val app: NtnGramApp) {
             // Il messaggio compare tra gli invii un attimo dopo: senza attesa la rete verrebbe rilasciata qui.
             delay(HANDOVER_MS)
         }
-        preparing += job
-        job.invokeOnCompletion { scope.launch { preparing -= job } }
+        preparing[job] = app.accounts.active.value
+        job.invokeOnCompletion { scope.launch { preparing.remove(job) } }
         job.start()
     }
 
@@ -130,14 +148,13 @@ class Transfers(private val app: NtnGramApp) {
         copiedBytes.addAndGet(bytes.toLong())
     }
 
-    fun clear() {
+    // "Esci" da un account, o un suo riavvio: si ferma solo quello che è suo. Un file ancora in copia non deve
+    // partire con un altro account.
+    fun clear(slot: AccountSlot) {
         scope.launch {
-            // Dopo "Esci" un file ancora in copia non deve partire con un altro account.
-            preparing.toList().forEach { it.cancel() }
-            wanted.clear()
-            _stopped.value = emptySet()
-            watch?.cancel()
-            release("uscita dall'account")
+            preparing.filterValues { it == slot }.keys.toList().forEach { it.cancel() }
+            wanted.keys.removeAll { it.slot == slot }
+            _stopped.update { keys -> keys.filterNot { it.slot == slot }.toSet() }
         }
     }
 
@@ -145,20 +162,19 @@ class Transfers(private val app: NtnGramApp) {
 
     // Un invio annullato ferma la copia, o toglie il messaggio non ancora partito.
     internal fun stopUploads() {
-        preparing.toList().forEach { it.cancel() }
-        app.telegram.outgoingFiles.value.forEach { app.telegram.cancelOutgoing(it) }
+        preparing.keys.toList().forEach { it.cancel() }
+        app.accounts.slots.value.forEach { slot -> slot.telegram.outgoingFiles.value.forEach(slot.telegram::cancelOutgoing) }
     }
 
     // Quanto manca. Toglie dalla lista i download finiti, fermati o mai partiti.
     private fun progress(): Progress {
-        val files = app.telegram.files.value
         val now = SystemClock.elapsedRealtime()
         val running = wanted.entries.iterator()
         var done = 0L
         var total = 0L
         while (running.hasNext()) {
-            val (id, entry) = running.next()
-            val file = files[id]
+            val (key, entry) = running.next()
+            val file = key.slot.telegram.files.value[key.fileId]
             if (file?.downloading == true) entry.seenActive = true
             val over = file?.path != null || (file?.downloading != true && (entry.seenActive || now - entry.since > START_MS))
             if (over) {
@@ -168,7 +184,7 @@ class Transfers(private val app: NtnGramApp) {
                 total += file.size
             }
         }
-        val uploads = app.telegram.outgoingFiles.value
+        val uploads = app.accounts.slots.value.flatMap { it.telegram.outgoingFiles.value }
         uploads.forEach {
             done += it.sent
             total += it.size

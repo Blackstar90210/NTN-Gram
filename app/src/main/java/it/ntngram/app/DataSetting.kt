@@ -76,13 +76,13 @@ class DataSetting(context: Context) {
     val autoCleaning: Boolean get() = _size.value != 0 || _age.value != 0
 
     // Applica il limite se è passato abbastanza tempo dall'ultima volta (o se è appena cambiato).
-    suspend fun cleanIfDue(telegram: TelegramEngine, force: Boolean = false) {
+    suspend fun cleanIfDue(accounts: List<TelegramEngine>, force: Boolean = false) {
         if (!autoCleaning) return
         val now = System.currentTimeMillis()
         if (!force && now - prefs.getLong(KEY_LAST, 0L) < DAY_MS - HOUR_MS) return
         val bytes = MaxSizes[_size.value].second.takeIf { it > 0 } ?: Long.MAX_VALUE
         val seconds = MaxAges[_age.value].second.takeIf { it > 0 } ?: Int.MAX_VALUE
-        telegram.clearStorage(StorageKind.entries, bytes, seconds)
+        accounts.forEach { it.clearStorage(StorageKind.entries, bytes, seconds) }
         prefs.edit().putLong(KEY_LAST, now).apply()
         Diag.log("Pulizia automatica dei file eseguita")
     }

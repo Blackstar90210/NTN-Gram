@@ -25,6 +25,13 @@ data class ChatProfile(
     val autoDeleteTime: Int = 0,
     // Chat privata con una persona che si è bloccato.
     val blocked: Boolean = false,
+    // Solo nelle chat segrete; secretKey manca finché l'altra persona non si collega.
+    val secret: SecretState? = null,
+    val secretKey: SecretKey? = null,
+    // Chat privata con una persona vera: con lei si può aprire una chat segreta.
+    val canStartSecret: Boolean = false,
+    // La chat segreta già aperta con questa persona.
+    val secretChatId: Long? = null,
 )
 
 // I numeri delle quattro schede del profilo; -1 quando Telegram non li fornisce.
@@ -68,6 +75,20 @@ private suspend fun Client.basicProfile(store: ChatStore, chat: TdApi.Chat): Cha
                 phoneNumber = user.phoneNumber.takeIf { it.isNotBlank() },
                 username = user.usernames?.activeUsernames?.firstOrNull(),
                 bio = full?.bio?.text?.takeIf { it.isNotBlank() },
+                canStartSecret = kind == ChatKind.Private && user.type is TdApi.UserTypeRegular && !user.isSupport,
+                secretChatId = store.secretChatWith(type.userId),
+            )
+        }
+        is TdApi.ChatTypeSecret -> {
+            val user = query(TdApi.GetUser(type.userId))
+            ChatProfile(
+                chatId = chatId,
+                title = title,
+                kind = kind,
+                presence = user.presence(),
+                username = user.usernames?.activeUsernames?.firstOrNull(),
+                secret = store.secretState(chatId),
+                secretKey = store.secretChat(chatId)?.keyHash?.takeIf { it.isNotEmpty() }?.let(::SecretKey),
             )
         }
         is TdApi.ChatTypeBasicGroup -> {

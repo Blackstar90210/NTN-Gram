@@ -466,6 +466,7 @@ fun VoiceBubble(
     onPlay: (path: String) -> Unit,
     onDownload: (Int, Int) -> Unit,
     listenOnce: Boolean = false,
+    canTranscribe: Boolean = true,
 ) {
     val colors = NtnTheme.colors
     val foreground = if (mine) colors.onInverse else colors.text
@@ -559,7 +560,7 @@ fun VoiceBubble(
             Modifier.padding(top = 6.dp),
             color = if (mine) colors.onInverseSecondary else colors.textSecondary,
         )
-    } else {
+    } else if (canTranscribe) {
         Spacer(Modifier.height(12.dp))
         TranscriptionRow(media, file?.path, mine, onDownload = { onDownload(media.fileId, USER_DOWNLOAD) })
     }

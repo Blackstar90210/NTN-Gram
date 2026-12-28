@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import it.ntngram.app.tdlib.SecretState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animate
@@ -490,15 +491,16 @@ private fun menuItems(chat: ChatSummary, actions: ChatListActions): List<MenuIte
         add(MenuItem(muteLabel(chat.muted)) { actions.muteAsk = chat })
     }
     add(MenuItem(if (chat.archived) tr(R.string.ripristina) else tr(R.string.archivia)) { perform(if (chat.archived) ChatAction.Unarchive else ChatAction.Archive) })
-    if (chat.kind != ChatKind.Channel) {
+    if (chat.kind != ChatKind.Channel && chat.secret == null) {
         add(MenuItem(tr(R.string.svuota_la_chat), destructive = true) { actions.confirm = Confirm(chat, clear = true) })
     }
     add(MenuItem(chat.deleteLabel(), destructive = true) { actions.confirm = Confirm(chat, clear = false) })
 }
 
-private fun ChatSummary.deleteLabel() = when (kind) {
-    ChatKind.Group -> tr(R.string.esci_dal_gruppo)
-    ChatKind.Channel -> tr(R.string.esci_dal_canale)
+private fun ChatSummary.deleteLabel() = when {
+    secret != null && secret != SecretState.Closed -> tr(R.string.segreta_chiudi)
+    kind == ChatKind.Group -> tr(R.string.esci_dal_gruppo)
+    kind == ChatKind.Channel -> tr(R.string.esci_dal_canale)
     else -> tr(R.string.elimina_la_chat)
 }
 
@@ -521,6 +523,10 @@ fun ChatActionDialogs(actions: ChatListActions) {
             ),
             onDismiss = dismiss,
         )
+        return
+    }
+    if (chat.secret != null && chat.secret != SecretState.Closed) {
+        SecretCloseDialog(onClose = { actions.perform(chat.id, ChatAction.Delete) }, onDismiss = dismiss)
         return
     }
     val buttons = buildList {

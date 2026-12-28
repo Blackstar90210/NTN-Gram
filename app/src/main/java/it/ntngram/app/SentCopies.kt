@@ -17,6 +17,11 @@ class SentCopies(context: Context) {
         prefs.edit().apply { names.forEach { putLong(it, now) } }.apply()
     }
 
+    fun clear() {
+        folder.deleteRecursively()
+        prefs.edit().clear().apply()
+    }
+
     fun clean(now: Long = System.currentTimeMillis()) {
         folder.listFiles().orEmpty().forEach { file ->
             val sentAt = prefs.getLong(file.name, 0L)

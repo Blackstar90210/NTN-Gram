@@ -16,6 +16,8 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import androidx.compose.foundation.text.appendInlineContent
+import it.ntngram.app.designsystem.symbolsInColor
 import it.ntngram.app.tdlib.LinkKind
 import it.ntngram.app.tdlib.StyleKind
 import it.ntngram.app.tdlib.TextLink
@@ -40,6 +42,7 @@ fun linkedText(text: String, links: List<TextLink>, color: Color, onLink: (TextL
 // Il testo con la formattazione di Telegram (grassetto, corsivo, sottolineato, barrato, spoiler,
 // codice, citazioni) oltre ai link. Gli spoiler restano coperti finché non si toccano:
 // revealed contiene l'inizio di quelli già scoperti.
+// Al posto delle emoji personalizzate resta un segnaposto: i disegni li dà customEmojiContent.
 fun styledText(
     text: String,
     links: List<TextLink>,
@@ -60,6 +63,12 @@ fun styledText(
         val to = points[i + 1]
         val active = styles.filter { it.start <= from && it.end >= to }
         val spoiler = active.firstOrNull { it.kind == StyleKind.Spoiler && it.start !in revealed }
+        val custom = active.firstOrNull { it.kind == StyleKind.CustomEmoji }
+        if (custom != null && spoiler == null) {
+            // Un'altra formattazione può dividerla in due: il disegno resta uno.
+            if (custom.start == from) appendInlineContent(customEmojiKey(custom.emojiId), text.substring(from, custom.end))
+            continue
+        }
         val link = if (spoiler == null) links.firstOrNull { it.start <= from && it.end >= to } else null
         val tint = color.copy(alpha = 0.14f)
         val style = SpanStyle(
@@ -77,7 +86,7 @@ fun styledText(
             },
             color = if (spoiler != null) color.copy(alpha = 0.7f) else Color.Unspecified,
         )
-        val part = text.substring(from, to).let { if (spoiler != null) it.asDots() else it }
+        val part = text.substring(from, to).let { if (spoiler != null) it.asDots() else symbolsInColor(it) }
         withStyle(style) {
             when {
                 spoiler != null && !interactive -> append(part)

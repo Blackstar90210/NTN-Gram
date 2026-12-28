@@ -8,8 +8,7 @@ import java.util.Base64
 
 // L'ultima lista degli argomenti di ogni gruppo, un file cifrato per gruppo: nomi, ordine e non letti,
 // mai il testo dei messaggi. Con "Esci" la toglie DatabaseKeyStore insieme ai file di TDLib.
-class TopicFiles(context: Context, private val cipher: LocalCipher) : TopicStorage {
-    private val dir = folder(context)
+class TopicFiles(private val dir: File, private val cipher: LocalCipher) : TopicStorage {
 
     @Synchronized
     override fun load(chatId: Long): ByteArray? {
@@ -27,9 +26,5 @@ class TopicFiles(context: Context, private val cipher: LocalCipher) : TopicStora
             temp.writeText(cipher.seal(Base64.getEncoder().encodeToString(data)))
             check(temp.renameTo(File(dir, "$chatId")))
         }.onFailure { Diag.log("Argomenti: lista non salvata (${it.javaClass.simpleName})") }
-    }
-
-    companion object {
-        fun folder(context: Context) = File(context.filesDir, "argomenti")
     }
 }

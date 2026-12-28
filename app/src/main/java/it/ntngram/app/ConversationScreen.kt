@@ -1,9 +1,18 @@
 package it.ntngram.app
 
+import androidx.compose.runtime.mutableStateMapOf
+import it.ntngram.app.designsystem.ClockIcon
+import it.ntngram.app.tdlib.SecretState
 import it.ntngram.app.designsystem.PinIcon
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import it.ntngram.app.designsystem.bounce
 import androidx.activity.compose.BackHandler
 import android.Manifest
 import android.content.ClipData
@@ -74,8 +83,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -186,10 +193,10 @@ import it.ntngram.app.tdlib.SendState
 import it.ntngram.app.tdlib.TelegramException
 import it.ntngram.app.tdlib.TextLink
 import it.ntngram.app.tdlib.StickerItem
+import it.ntngram.app.tdlib.StyledText
 import it.ntngram.app.tdlib.TypingAction
 import it.ntngram.app.tdlib.Viewer
 import kotlin.math.roundToInt
-import kotlin.reflect.KProperty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -237,6 +244,8 @@ fun ConversationScreen(
     val state by conversation.state.collectAsState()
     val pinned by conversation.pinned.state.collectAsState()
     var showPinned by rememberSaveable { mutableStateOf(false) }
+    // Il messaggio con l'articolo aperto a tutto schermo, 0 se non ce n'è.
+    var articleId by rememberSaveable { mutableStateOf(0L) }
     // Il messaggio che si sta per fissare: finché c'è, la finestra è aperta.
     var pinning by remember { mutableStateOf<Long?>(null) }
     CommitPin(conversation.pinned, pinned.waiting)
@@ -254,7 +263,7 @@ fun ConversationScreen(
     var mode by remember { mutableStateOf<ComposerMode>(ComposerMode.New) }
     // Mentre si modifica un messaggio la bozza resta quella di prima, e torna quando si finisce.
     fun saveDraft() {
-        if (mode !is ComposerMode.Edit) drafts.set(conversation.chatId, conversation.topicId, text)
+        if (mode !is ComposerMode.Edit) drafts.set(conversation.chatId, conversation.topicId, field.styled)
     }
     // La foto o il video da mettere al posto di quello di un messaggio che si sta modificando.
     var replacement by remember { mutableStateOf<Pair<Long, Uri>?>(null) }
@@ -264,20 +273,26 @@ fun ConversationScreen(
     }
     fun leaveEdit() {
         replacement = null
-        if (mode is ComposerMode.Edit) text = drafts.get(conversation.chatId, conversation.topicId)
+        if (mode is ComposerMode.Edit) field.styled = drafts.get(conversation.chatId, conversation.topicId)
         mode = ComposerMode.New
     }
     fun replyTo(message: MessageItem) {
         leaveEdit()
         mode = ComposerMode.Reply(message)
     }
-    LaunchedEffect(text, mode) {
+    LaunchedEffect(field.styled, mode) {
         if (text.isNotEmpty()) delay(400)
         saveDraft()
     }
     DisposableEffect(Unit) { onDispose { saveDraft() } }
     var menu by remember { mutableStateOf<Pair<MessageItem, MessageActions>?>(null) }
     var deleting by remember { mutableStateOf<Pair<MessageItem, MessageActions>?>(null) }
+    // I messaggi scelti per inoltrarli, copiarli o eliminarli insieme: finché ce n'è uno si sta selezionando.
+    var selected by remember(conversation) { mutableStateOf(emptyMap<Long, MessageItem>()) }
+    val selecting = selected.isNotEmpty()
+    // Cosa Telegram permette di fare con ognuno.
+    val properties = remember(conversation) { mutableStateMapOf<Long, MessageActions>() }
+    var deletingSelection by remember { mutableStateOf<Pair<List<Long>, SelectionActions>?>(null) }
     // Il messaggio per cui si sceglie una reazione, con le emoji permesse.
     var reacting by remember { mutableStateOf<Pair<MessageItem, List<String>>?>(null) }
     // La foto, il video o la GIF aperti a tutto schermo.
@@ -286,8 +301,8 @@ fun ConversationScreen(
     var viewingSecret by remember { mutableStateOf<MessageItem?>(null) }
     // Il pacchetto dello sticker toccato.
     var openPack by remember { mutableStateOf<Long?>(null) }
-    // Il messaggio che si sta inoltrando: finché c'è, la finestra "Inoltra a…" è aperta.
-    var forwarding by remember { mutableStateOf<MessageItem?>(null) }
+    // I messaggi che si stanno inoltrando: finché ci sono, la finestra "Inoltra a…" è aperta.
+    var forwarding by remember { mutableStateOf<List<Long>?>(null) }
     // La galleria aperta a schermo intero: l'album e la foto da cui si parte.
     var openAlbum by remember { mutableStateOf<Pair<AlbumGroup, Int>?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -304,7 +319,7 @@ fun ConversationScreen(
     // Il pulsante registra un videomessaggio invece di un vocale: si cambia con un tocco.
     var filming by rememberSaveable { mutableStateOf(false) }
     // Il vocale o il videomessaggio che si sta registrando si aprirà una volta sola: solo con una persona, non con i bot.
-    val canExpire = state.kind == ChatKind.Private && state.bot == null
+    val canExpire = state.kind == ChatKind.Private && state.bot == null && state.secret == null
     var once by remember { mutableStateOf(false) }
     // Un avviso breve sul pulsante di registrazione, che sparisce da solo.
     var hint by remember { mutableStateOf<String?>(null) }
@@ -315,6 +330,7 @@ fun ConversationScreen(
         }
     }
     KeepScreenOn(recording)
+    SecureScreen(state.protectedContent)
     DisposableEffect(Unit) {
         onDispose {
             recorder.stop(cancel = true)
@@ -443,7 +459,7 @@ fun ConversationScreen(
         addOutgoing(uris, document = true)
     }
     // Invia ciò che sta nell'anteprima (vedi sendFiles).
-    fun sendOutgoing(items: List<OutgoingFile>, caption: String, asAlbum: Boolean, original: Boolean, timer: Int = SEND_NORMAL) {
+    fun sendOutgoing(items: List<OutgoingFile>, caption: StyledText, asAlbum: Boolean, original: Boolean, timer: Int = SEND_NORMAL) {
         val replyId = (mode as? ComposerMode.Reply)?.message?.id
         text = ""
         mode = ComposerMode.New
@@ -458,7 +474,7 @@ fun ConversationScreen(
     if (outgoing.isNotEmpty()) {
         SendPreview(
             items = outgoing,
-            initialCaption = text,
+            initialCaption = field.styled,
             // Foto e video a tempo: solo con una persona, non con i bot.
             canTime = canExpire,
             onClose = { outgoing.clear() },
@@ -478,7 +494,7 @@ fun ConversationScreen(
         val payload = share ?: return@LaunchedEffect
         if (shareTarget != conversation.chatId) return@LaunchedEffect
         ShareRequest.clear()
-        payload.text?.takeIf { it.isNotBlank() }?.let { shared -> text = if (text.isBlank()) shared else text + "\n" + shared }
+        payload.text?.takeIf { it.isNotBlank() }?.let { shared -> if (text.isBlank()) text = shared else field.replaceEnd(0, "\n" + shared) }
         payload.image?.let { uri -> pendingImage = withContext(Dispatchers.IO) { copyPastedImage(context, uri) } }
     }
     val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -508,6 +524,23 @@ fun ConversationScreen(
     fun withAlbum(message: MessageItem): List<MessageItem> =
         groupAlbums(state.messages)[message.id]?.members ?: listOf(message)
 
+    fun selectable(message: MessageItem) = withAlbum(message).filter { it.sendState == SendState.Sent }
+
+    fun endSelection() {
+        selected = emptyMap()
+        notice = null
+    }
+
+    fun toggleSelection(message: MessageItem) {
+        val next = selected.toggled(selectable(message))
+        if (next == null) {
+            notice = tr(R.string.massimo_messaggi, SELECTION_MAX)
+        } else {
+            selected = next
+            notice = null
+        }
+    }
+
     fun openMenu(message: MessageItem) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
@@ -521,7 +554,7 @@ fun ConversationScreen(
 
     fun menuItems(message: MessageItem, actions: MessageActions) = buildList {
         if (actions.canReply) add(MenuItem(tr(R.string.rispondi)) { replyTo(message) })
-        if (message.sendState == SendState.Sent && state.kind != ChatKind.Saved) {
+        if (message.sendState == SendState.Sent && state.kind != ChatKind.Saved && state.secret == null) {
             add(MenuItem(tr(R.string.reagisci)) {
                 Diag.log("Reazioni: toccata la voce Reagisci su un messaggio di ${conversation.chatId}")
                 scope.launch {
@@ -537,11 +570,20 @@ fun ConversationScreen(
                 }
             })
         }
-        if (message.text.isNotBlank() && message.kind != ContentKind.Sticker) add(MenuItem(tr(R.string.copia)) { copyToClipboard(context, message.text) })
+        if (actions.canCopy && message.text.isNotBlank() && message.kind != ContentKind.Sticker) add(MenuItem(tr(R.string.copia)) { copyToClipboard(context, message.text) })
         val url = message.links.firstOrNull { it.kind == LinkKind.Url }?.target ?: message.preview?.url
-        if (url != null) add(MenuItem(tr(R.string.copia_link)) { copyToClipboard(context, url) })
+        if (actions.canCopy && url != null) add(MenuItem(tr(R.string.copia_link)) { copyToClipboard(context, url) })
         if (actions.canForward && message.sendState == SendState.Sent) {
-            add(MenuItem(tr(R.string.inoltra)) { forwarding = message })
+            add(MenuItem(tr(R.string.inoltra)) { forwarding = selectable(message).map { it.id } })
+        }
+        val choosable = actions.canForward || actions.canCopy || actions.canDeleteForSelf || actions.canDeleteForAll
+        if (!recording && choosable && message.sendState == SendState.Sent) {
+            add(MenuItem(tr(R.string.seleziona)) {
+                reacting = null
+                pickingSticker = false
+                focus.clearFocus()
+                toggleSelection(message)
+            })
         }
         if (actions.canPin && message.sendState == SendState.Sent) {
             val members = withAlbum(message).map { it.id }
@@ -556,19 +598,21 @@ fun ConversationScreen(
                 })
             }
         }
-        if (actions.canEdit && message.secret == null && message.kind in Editable && message.sendState == SendState.Sent) {
+        if (actions.canEdit && message.secret == null && message.article == null && message.kind in Editable && message.sendState == SendState.Sent) {
             add(MenuItem(tr(R.string.modifica)) {
                 saveDraft()
                 pickingSticker = false
                 replacement = null
                 mode = ComposerMode.Edit(message)
-                text = if (message.kind == ContentKind.Text) message.text else message.caption
+                field.styled = conversation.editableText(message.id)
+                    ?: StyledText(if (message.kind == ContentKind.Text) message.text else message.caption)
             })
         }
         // Sui propri messaggi la voce c'è sempre: se Telegram non dà l'informazione, lo dice con il motivo.
         val ownSent = message.outgoing && message.sendState == SendState.Sent &&
             state.kind != ChatKind.Saved && state.kind != ChatKind.Channel
-        if (actions.canGetReadDate || actions.canGetViewers || ownSent) {
+        // In una chat segreta Telegram non dice quando: bastano le spunte.
+        if (state.secret == null && (actions.canGetReadDate || actions.canGetViewers || ownSent)) {
             val voice = message.outgoing && message.kind == ContentKind.Voice
             val videoNote = message.outgoing && message.kind == ContentKind.VideoNote
             val menuLabel = when {
@@ -669,7 +713,24 @@ fun ConversationScreen(
         }
     }
 
-    forwarding?.let { forwarded ->
+    // Un messaggio eliminato nel frattempo esce dalla selezione.
+    LaunchedEffect(state.messages) { selected = selected.stillThere(state.messages, state.reachedStart, state.reachedEnd) }
+    LaunchedEffect(selected.keys) {
+        if (selected.isEmpty()) {
+            properties.clear()
+            return@LaunchedEffect
+        }
+        selected.keys.filter { it !in properties }.forEach { id ->
+            try {
+                properties[id] = conversation.actions(id)
+            } catch (e: TelegramException) {
+                selected = selected - id
+            }
+        }
+    }
+    BackHandler(enabled = selecting) { endSelection() }
+
+    forwarding?.let { ids ->
         val forwardSetting = (context.applicationContext as NtnGramApp).forwarding
         val forwardTop by forwardSetting.top.collectAsState()
         ForwardDialog(
@@ -678,7 +739,8 @@ fun ConversationScreen(
             topChatIds = forwardTopChats,
             onPick = { toChatId ->
                 forwarding = null
-                onForward(withAlbum(forwarded).filter { it.sendState == SendState.Sent }.map { it.id }, toChatId)
+                endSelection()
+                onForward(ids, toChatId)
             },
             onDismiss = { forwarding = null },
         )
@@ -707,10 +769,10 @@ fun ConversationScreen(
         val image = pendingImage
         if (image != null && mode !is ComposerMode.Edit) {
             pendingImage = null
-            sendOutgoing(listOf(OutgoingFile(image, document = false)), text, asAlbum = false, original = false)
+            sendOutgoing(listOf(OutgoingFile(image, document = false)), field.styled, asAlbum = false, original = false)
             return
         }
-        val body = text.trim()
+        val body = field.styled.trimmed()
         val edited = (mode as? ComposerMode.Edit)?.message
         // Una didascalia si può anche togliere; un messaggio di testo non può restare vuoto.
         if (edited != null && edited.kind != ContentKind.Text) {
@@ -722,12 +784,13 @@ fun ConversationScreen(
                 app.transfers.send { replaceMedia(app, conversation, target, uri, caption) }
                 notice = tr(R.string.sto_caricando_il_nuovo_file)
             }
-            if (body != edited.caption.trim() && swap?.first != edited.id) conversation.editCaption(edited.id, body)
+            val before = conversation.editableText(edited.id)?.trimmed() ?: StyledText(edited.caption.trim())
+            if (body != before && swap?.first != edited.id) conversation.editCaption(edited.id, body)
             leaveEdit()
             return
         }
-        if (body.isEmpty()) return
-        val mentions = pickedMentions.filter { it.first in body }
+        if (body.text.isEmpty()) return
+        val mentions = pickedMentions.filter { it.first in body.text }
         when (val m = mode) {
             ComposerMode.New -> conversation.send(body, mentions = mentions)
             is ComposerMode.Reply -> conversation.send(body, replyToId = m.message.id, mentions = mentions)
@@ -768,7 +831,7 @@ fun ConversationScreen(
     // La riga dell'ultimo messaggio: 1 se sotto c'è un annuncio.
     val bottomRow = if (adIndexes.firstOrNull() == 0) 1 else 0
     var watchingAd by remember { mutableStateOf<Ad?>(null) }
-    val adsActive = viewing == null && viewingSecret == null && openAlbum == null && watchingAd == null && !adActions.busy && !botActions.busy
+    val adsActive = articleId == 0L && viewing == null && viewingSecret == null && openAlbum == null && watchingAd == null && !adActions.busy && !botActions.busy
 
     // La lista è capovolta: l'ultimo elemento visibile è il messaggio più vecchio.
     val nearStart by remember {
@@ -901,7 +964,17 @@ fun ConversationScreen(
             // Sotto l'elenco dei fissati la chat non va letta da TalkBack.
             .then(if (showPinned) Modifier.clearAndSetSemantics {} else Modifier),
     ) {
-        Header(state, muted, inTopic, onMute, onOpenProfile, onSearch, ::openPinnedList, onBack)
+        var secretAsk by remember { mutableStateOf(false) }
+        if (secretAsk) SecretStartDialog(conversation.chatId, state.title, onDismiss = { secretAsk = false })
+        if (selecting) {
+            MessageSelectionHeader(selected.size, onClose = ::endSelection)
+        } else {
+            Header(
+                state, muted, inTopic, onMute, onOpenProfile, onSearch, ::openPinnedList,
+                onSecret = { state.secretChatId?.let { OpenChatRequest.request(it) } ?: run { secretAsk = true } },
+                onBack,
+            )
+        }
         PinnedBar(pinned.items, onJump = { conversation.focusOn(it) }, onOpenList = ::openPinnedList)
         if (state.kind == ChatKind.Private) {
             ads.items.firstOrNull()?.let { ad -> AdBar(ad, files, onDownload, adActions, adsActive, onShown = { conversation.adViewed(ad) }) }
@@ -965,7 +1038,21 @@ fun ConversationScreen(
                         album = group,
                         onOpenAlbum = { g, i -> openAlbum = g to i },
                         onLongPress = { openMenu(message) },
-                        onSwipeReply = if (state.canSend) {
+                        selection = if (selecting) {
+                            val ids = selectable(message)
+                            MessageSelectionMark(
+                                checked = ids.any { it.id in selected },
+                                description = listOfNotNull(
+                                    if (message.outgoing) tr(R.string.tu) else message.senderName,
+                                    describe(message.kind, message.text),
+                                    formatHour(message.date),
+                                ).joinToString(", "),
+                                onToggle = if (ids.isEmpty()) null else { { toggleSelection(message) } },
+                            )
+                        } else {
+                            null
+                        },
+                        onSwipeReply = if (state.canSend && !selecting) {
                             { replyTo(message) }
                         } else {
                             null
@@ -984,6 +1071,10 @@ fun ConversationScreen(
                         files = files,
                         onDownload = onDownload,
                         onOpenMedia = { media -> openMedia(message, media) },
+                        onOpenArticle = {
+                            focus.clearFocus()
+                            articleId = message.id
+                        },
                         onOpenSecret = { viewingSecret = message },
                         onPlayNote = { if (!message.outgoing) conversation.markOpened(message.id) },
                         player = player,
@@ -997,9 +1088,11 @@ fun ConversationScreen(
                             val about = VoiceInfo(
                                 conversation.chatId,
                                 message.id,
-                                state.title,
-                                if (message.outgoing) tr(R.string.tu) else message.senderName,
+                                // Il vocale compare anche nei comandi a schermo bloccato: di una chat segreta non si dice con chi è.
+                                if (state.secret != null) tr(R.string.chat_segreta) else state.title,
+                                if (message.outgoing) tr(R.string.tu) else message.senderName.takeIf { state.secret == null },
                                 conversation.topicId ?: 0,
+                                queue = state.secret == null,
                             )
                             if (!player.toggle(media.fileId, path, about)) {
                                 notice = tr(R.string.il_telefono_non_riesce_a)
@@ -1008,6 +1101,12 @@ fun ConversationScreen(
                             }
                         },
                     )
+                }
+                // La lista è capovolta: l'ultima riga sta sopra il primo messaggio.
+                if (state.secret != null && state.openReady) {
+                    item(key = "chat segreta") {
+                        Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) { SecretInfoCard(state.title) }
+                    }
                 }
             } }
             val description = state.bot?.description.orEmpty()
@@ -1050,104 +1149,123 @@ fun ConversationScreen(
         (notice ?: state.error ?: pinned.error)?.let {
             NtnText(it, NtnTheme.type.bodySmall, Modifier.padding(horizontal = 28.dp, vertical = 4.dp), color = NtnTheme.colors.danger)
         }
-        if (state.canSend && mentionQuery != null && candidates.isNotEmpty()) {
-            MentionList(candidates) { person ->
-                val label = if (person.username != null) "@${person.username}" else "@${person.name}"
-                text = text.dropLast(mentionQuery.length + 1) + label + " "
-                if (person.username == null) pickedMentions.add(label to person.userId)
-                candidates = emptyList()
-            }
-        }
-        if (botStart == null && state.canSend && !pickingSticker && commands.isNotEmpty()) {
-            BotCommandList(commands) { command ->
-                conversation.send("/${command.command}", (mode as? ComposerMode.Reply)?.message?.id)
-                mode = ComposerMode.New
-                text = ""
-            }
-        }
-        pendingImage?.let { image -> PendingImageStrip(image) { pendingImage = null } }
-        // Le foto e i video del messaggio che si modifica: toccandone uno se ne sceglie un altro.
-        val editing = (mode as? ComposerMode.Edit)?.message
-        if (editing != null && (editing.kind == ContentKind.Photo || editing.kind == ContentKind.Video)) {
-            ReplaceMediaStrip(withAlbum(editing), files, onDownload, replacement) { id ->
-                replacing = id
-                pickReplacement.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-            }
-        }
-        if (botStart != null) {
-            BotStartButton(onStart = conversation::startBot)
-        } else if (state.canSend && pickingSticker) {
-            StickerPanel(
-                stickers = conversation.stickers,
-                chatId = conversation.chatId,
-                files = files,
-                onDownload = onDownload,
-                onPick = ::sendSticker,
-                onDismiss = { pickingSticker = false },
+        if (selecting) {
+            val current = selectionActions(selected.values, properties)
+            // Mentre si chiede a Telegram del messaggio appena scelto, i pulsanti restano quelli di prima, fermi.
+            var last by remember { mutableStateOf<SelectionActions?>(null) }
+            if (current != null) last = current
+            MessageSelectionBar(
+                shown = current ?: last,
+                ready = current != null,
+                onForward = { forwarding = selected.keys.sorted() },
+                onCopy = {
+                    copyToClipboard(context, copiedText(selected.values))
+                    endSelection()
+                },
+                onDelete = { current?.let { deletingSelection = selected.keys.sorted() to it } },
             )
-        } else if (state.canSend) {
-            Composer(
-                field = field,
-                // Modificando una foto o un file si può inviare anche con la didascalia vuota.
-                hasAttachment = pendingImage != null || editing?.let { it.kind != ContentKind.Text } == true,
-                onPasteImage = { uri -> pendingImage = copyPastedImage(context, uri) },
-                onTextChange = {
-                    if (it.isNotBlank() && mode !is ComposerMode.Edit) conversation.typing()
-                    notice = null
-                },
-                attachItems = if (mode is ComposerMode.Edit) emptyList() else attachItems,
-                canRecord = mode !is ComposerMode.Edit,
-                recording = recording,
-                recordSeconds = if (notes.recording) notes.seconds else recorder.seconds,
-                levels = if (notes.recording) notes.levels else recorder.levels,
-                filming = filming,
-                onToggleFilming = {
-                    filming = !filming
-                    hint = tr(if (filming) R.string.tieni_premuto_per_un_video else R.string.tieni_premuto_per_un_vocale)
-                },
-                recordFull = notes.full,
-                once = once,
-                onToggleOnce = if (canExpire) {
-                    { once = !once }
-                } else {
-                    null
-                },
-                onRecordStart = ::startRecording,
-                onRecordEnd = ::stopRecording,
-                mode = mode,
-                onCancelMode = ::leaveEdit,
-                onSend = ::submit,
-                placeholder = state.keyboard?.placeholder.orEmpty(),
-                keyboardOpen = if (keyboard != null) keyboardOpen else null,
-                onToggleKeyboard = {
-                    if (keyboard != null) {
-                        HiddenKeyboards.set(conversation.chatId, keyboard, hide = keyboardOpen)
-                        // Le risposte pronte stanno al posto della tastiera del telefono, che si chiude.
-                        if (!keyboardOpen) {
-                            softKeyboard?.hide()
-                            focus.clearFocus()
-                        }
-                    }
-                },
-            )
-            if (keyboard != null && keyboardOpen) {
-                BotKeyboardPanel(keyboard) { button ->
-                    if (button.kind == BotButtonKind.Reply) conversation.sendReply(keyboard, button) else botActions.unsupported()
+        } else {
+            if (state.canSend && mentionQuery != null && candidates.isNotEmpty()) {
+                MentionList(candidates) { person ->
+                    val label = if (person.username != null) "@${person.username}" else "@${person.name}"
+                    field.replaceEnd(mentionQuery.length + 1, "$label ")
+                    if (person.username == null) pickedMentions.add(label to person.userId)
+                    candidates = emptyList()
                 }
             }
-        } else {
-            NtnText(
-                when {
-                    state.kind == ChatKind.Channel -> tr(R.string.in_questo_canale_scrivono_solo)
-                    state.topicClosed -> tr(R.string.argomento_chiuso_non_si_scrive)
-                    else -> tr(R.string.in_questo_gruppo_non_puoi)
-                },
-                NtnTheme.type.bodySmall,
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                color = colors.textSecondary,
-            )
+            if (botStart == null && state.canSend && !pickingSticker && commands.isNotEmpty()) {
+                BotCommandList(commands) { command ->
+                    conversation.send(StyledText("/${command.command}"), (mode as? ComposerMode.Reply)?.message?.id)
+                    mode = ComposerMode.New
+                    text = ""
+                }
+            }
+            pendingImage?.let { image -> PendingImageStrip(image) { pendingImage = null } }
+            // Le foto e i video del messaggio che si modifica: toccandone uno se ne sceglie un altro.
+            val editing = (mode as? ComposerMode.Edit)?.message
+            if (editing != null && (editing.kind == ContentKind.Photo || editing.kind == ContentKind.Video)) {
+                ReplaceMediaStrip(withAlbum(editing), files, onDownload, replacement) { id ->
+                    replacing = id
+                    pickReplacement.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                }
+            }
+            if (botStart != null) {
+                BotStartButton(onStart = conversation::startBot)
+            } else if (state.canSend && pickingSticker) {
+                StickerPanel(
+                    stickers = conversation.stickers,
+                    chatId = conversation.chatId,
+                    files = files,
+                    onDownload = onDownload,
+                    onPick = ::sendSticker,
+                    onDismiss = { pickingSticker = false },
+                )
+            } else if (state.canSend) {
+                Composer(
+                    field = field,
+                    // Modificando una foto o un file si può inviare anche con la didascalia vuota.
+                    hasAttachment = pendingImage != null || editing?.let { it.kind != ContentKind.Text } == true,
+                    onPasteImage = { uri -> pendingImage = copyPastedImage(context, uri) },
+                    onTextChange = {
+                        if (it.isNotBlank() && mode !is ComposerMode.Edit) conversation.typing()
+                        notice = null
+                    },
+                    attachItems = if (mode is ComposerMode.Edit) emptyList() else attachItems,
+                    canRecord = mode !is ComposerMode.Edit,
+                    recording = recording,
+                    recordSeconds = if (notes.recording) notes.seconds else recorder.seconds,
+                    levels = if (notes.recording) notes.levels else recorder.levels,
+                    filming = filming,
+                    onToggleFilming = {
+                        filming = !filming
+                        hint = tr(if (filming) R.string.tieni_premuto_per_un_video else R.string.tieni_premuto_per_un_vocale)
+                    },
+                    recordFull = notes.full,
+                    once = once,
+                    onToggleOnce = if (canExpire) {
+                        { once = !once }
+                    } else {
+                        null
+                    },
+                    onRecordStart = ::startRecording,
+                    onRecordEnd = ::stopRecording,
+                    mode = mode,
+                    onCancelMode = ::leaveEdit,
+                    onSend = ::submit,
+                    placeholder = state.keyboard?.placeholder.orEmpty(),
+                    keyboardOpen = if (keyboard != null) keyboardOpen else null,
+                    onToggleKeyboard = {
+                        if (keyboard != null) {
+                            HiddenKeyboards.set(conversation.chatId, keyboard, hide = keyboardOpen)
+                            // Le risposte pronte stanno al posto della tastiera del telefono, che si chiude.
+                            if (!keyboardOpen) {
+                                softKeyboard?.hide()
+                                focus.clearFocus()
+                            }
+                        }
+                    },
+                )
+                if (keyboard != null && keyboardOpen) {
+                    BotKeyboardPanel(keyboard) { button ->
+                        if (button.kind == BotButtonKind.Reply) conversation.sendReply(keyboard, button) else botActions.unsupported()
+                    }
+                }
+            } else {
+                NtnText(
+                    when {
+                        state.secret == SecretState.Waiting -> tr(R.string.segreta_in_attesa, state.title)
+                        state.secret == SecretState.Closed -> tr(R.string.segreta_chiusa_testo)
+                        state.kind == ChatKind.Channel -> tr(R.string.in_questo_canale_scrivono_solo)
+                        state.topicClosed -> tr(R.string.argomento_chiuso_non_si_scrive)
+                        else -> tr(R.string.in_questo_gruppo_non_puoi)
+                    },
+                    NtnTheme.type.bodySmall,
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    color = colors.textSecondary,
+                )
+            }
         }
     }
 
@@ -1177,6 +1295,32 @@ fun ConversationScreen(
             onUndo = conversation.pinned::undo,
             onBack = { showPinned = false },
         )
+    }
+    val reading = state.messages.firstOrNull { it.id == articleId && it.article != null }
+    // Resta mentre la pagina si chiude.
+    var lastRead by remember { mutableStateOf<MessageItem?>(null) }
+    if (reading != null && reading != lastRead) lastRead = reading
+    AnimatedVisibility(
+        reading != null,
+        enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.94f),
+        exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.94f),
+        label = "articolo",
+    ) {
+        lastRead?.let { item ->
+            ArticlePage(
+                item.id, item.article!!, state.title, item.date, files, onDownload,
+                load = { conversation.fullArticle(item.id) },
+                canSave = conversation::canSave,
+                onLink = { link ->
+                    // Un sito si apre sopra l'articolo; una chat o una ricerca prendono il suo posto.
+                    if (link.staysOnPage()) onLink(link) else {
+                        articleId = 0L
+                        onLink(link)
+                    }
+                },
+                onBack = { articleId = 0L },
+            )
+        }
     }
     openAlbum?.let { (group, start) ->
         AlbumViewer(
@@ -1244,20 +1388,45 @@ fun ConversationScreen(
                 actions.canDeleteForAll -> tr(R.string.puoi_eliminarlo_solo_per_te)
                 else -> tr(R.string.il_messaggio_sparira_da_questa)
             },
-            buttons = buildList {
-                if (actions.canDeleteForAll) {
-                    val label = if (state.kind == ChatKind.Private) tr(R.string.elimina_anche_per, state.title) else tr(R.string.elimina_per_tutti)
-                    add(DialogButton(label, destructive = true) { conversation.delete(ids, forAll = true) })
-                }
-                if (actions.canDeleteForSelf) {
-                    val label = if (actions.canDeleteForAll) tr(R.string.elimina_solo_per_me) else tr(R.string.elimina)
-                    add(DialogButton(label, destructive = true) { conversation.delete(ids, forAll = false) })
-                }
-                add(DialogButton(tr(R.string.annulla)) {})
-            },
+            buttons = deleteButtons(state, actions.canDeleteForSelf, actions.canDeleteForAll) { forAll -> conversation.delete(ids, forAll) },
             onDismiss = { deleting = null },
         )
     }
+
+    deletingSelection?.let { (ids, actions) ->
+        val one = ids.size == 1
+        NtnDialog(
+            title = if (one) tr(R.string.eliminare_il_messaggio) else tr(R.string.eliminare_messaggi, ids.size),
+            text = when {
+                actions.canDeleteForAll && !actions.canDeleteForSelf ->
+                    tr(if (one) R.string.il_messaggio_sparira_per_tutti else R.string.i_messaggi_spariranno_per_tutti)
+                actions.canDeleteForAll -> tr(if (one) R.string.puoi_eliminarlo_solo_per_te else R.string.puoi_eliminare_i_messaggi)
+                else -> tr(if (one) R.string.il_messaggio_sparira_da_questa else R.string.i_messaggi_spariranno)
+            },
+            buttons = deleteButtons(state, actions.canDeleteForSelf, actions.canDeleteForAll) { forAll ->
+                conversation.delete(ids, forAll)
+                endSelection()
+            },
+            onDismiss = { deletingSelection = null },
+        )
+    }
+}
+
+private fun deleteButtons(
+    state: ConversationState,
+    canDeleteForSelf: Boolean,
+    canDeleteForAll: Boolean,
+    onDelete: (forAll: Boolean) -> Unit,
+) = buildList {
+    if (canDeleteForAll) {
+        val label = if (state.kind == ChatKind.Private) tr(R.string.elimina_anche_per, state.title) else tr(R.string.elimina_per_tutti)
+        add(DialogButton(label, destructive = true) { onDelete(true) })
+    }
+    if (canDeleteForSelf) {
+        val label = if (canDeleteForAll) tr(R.string.elimina_solo_per_me) else tr(R.string.elimina)
+        add(DialogButton(label, destructive = true) { onDelete(false) })
+    }
+    add(DialogButton(tr(R.string.annulla)) {})
 }
 
 internal fun copyToClipboard(context: Context, text: String) {
@@ -1274,6 +1443,8 @@ private fun Header(
     onOpenProfile: () -> Unit,
     onSearch: () -> Unit,
     onOpenPinned: () -> Unit,
+    // Apre la chat segreta con questa persona, o chiede se avviarla.
+    onSecret: () -> Unit,
     onBack: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -1304,7 +1475,10 @@ private fun Header(
                 .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            NtnText(state.title, NtnTheme.type.body.copy(fontSize = 22.sp, lineHeight = 28.sp), maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NtnText(state.title, NtnTheme.type.title.copy(fontSize = 22.sp, lineHeight = 28.sp), Modifier.weight(1f, fill = false), maxLines = 1)
+                if (state.secret != null) LockIcon(modifier = Modifier.padding(start = 6.dp).size(18.dp))
+            }
             val subtitle = state.subtitle()
             if (subtitle.isNotEmpty()) {
                 NtnText(subtitle, NtnTheme.type.bodySmall.copy(fontSize = 12.sp), color = colors.textSecondary, maxLines = 1)
@@ -1324,9 +1498,15 @@ private fun Header(
             if (menuOpen) {
                 NtnMenu(
                     buildList {
-                        add(MenuItem(tr(R.string.cerca_nella_chat), onClick = onSearch))
-                        add(MenuItem(tr(R.string.messaggi_fissati), onClick = onOpenPinned))
+                        // Nelle chat segrete Telegram non cerca e non fissa messaggi.
+                        if (state.secret == null) {
+                            add(MenuItem(tr(R.string.cerca_nella_chat), onClick = onSearch))
+                            add(MenuItem(tr(R.string.messaggi_fissati), onClick = onOpenPinned))
+                        }
                         add(MenuItem(tr(R.string.scheda_della_chat), onClick = onOpenProfile))
+                        if (state.canStartSecret) {
+                            add(MenuItem(tr(if (state.secretChatId != null) R.string.segreta_apri else R.string.segreta_avvia), onClick = onSecret))
+                        }
                         if (state.kind != ChatKind.Saved) {
                             add(MenuItem(muteLabel(muted)) { muteAsk = true })
                         }
@@ -1406,7 +1586,9 @@ private fun viewersInfo(viewers: List<Viewer>): Pair<String, String> =
         tr(R.string.letto_da_2, viewers.size) to viewers.joinToString("\n") { "${it.name} · ${formatDayTitle(it.date).lowercase()} ${formatHour(it.date)}" }
     }
 
-private fun ConversationState.subtitle(): String = typingLabel() ?: parentTitle ?: when (kind) {
+private fun ConversationState.subtitle(): String = typingLabel() ?: parentTitle ?: if (secret != null) {
+    listOf(tr(R.string.chat_segreta_minuscolo), if (secret == SecretState.Ready) presence.label() else "").filter { it.isNotEmpty() }.joinToString(" · ")
+} else when (kind) {
     ChatKind.Group -> tr(R.string.gruppo_2)
     ChatKind.Channel -> tr(R.string.canale_2)
     ChatKind.Saved -> ""
@@ -1465,6 +1647,7 @@ private fun MessageBlock(
     files: Map<Int, LocalFileState>,
     onDownload: (Int, Int) -> Unit,
     onOpenMedia: (Media) -> Unit,
+    onOpenArticle: () -> Unit,
     onOpenSecret: () -> Unit,
     onPlayNote: () -> Unit,
     player: VoicePlayer,
@@ -1479,6 +1662,8 @@ private fun MessageBlock(
     // Se il messaggio è l'album intero (foto e video inviati insieme): la galleria prende il posto della foto.
     album: AlbumGroup? = null,
     onOpenAlbum: (AlbumGroup, Int) -> Unit = { _, _ -> },
+    // Mentre si scelgono più messaggi: la casella e il tocco su tutta la riga.
+    selection: MessageSelectionMark? = null,
 ) {
     val colors = NtnTheme.colors
     val type = NtnTheme.type
@@ -1534,7 +1719,7 @@ private fun MessageBlock(
                 Modifier
                     .padding(start = 4.dp, bottom = 2.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClickLabel = tr(R.string.apri_la_scheda), onClick = onOpenSender)
+                    .clickable(enabled = selection == null, role = Role.Button, onClickLabel = tr(R.string.apri_la_scheda), onClick = onOpenSender)
                     .padding(start = 6.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1580,6 +1765,8 @@ private fun MessageBlock(
             Row(
                 Modifier
                     .fillMaxWidth()
+                    // La riga scelta si legge dalla casella, con la sua descrizione: qui sotto TalkBack non entra.
+                    .then(if (selection != null) Modifier.padding(start = 36.dp).clearAndSetSemantics {} else Modifier)
                     .offset { IntOffset(swipeX.roundToInt(), 0) }
                     .then(
                         if (onSwipeReply == null) {
@@ -1658,18 +1845,22 @@ private fun MessageBlock(
                     val media = message.media
                     // Tra un blocco e l'altro (risposta, allegato, testo, anteprima, reazioni, ora)
                     // c'è sempre lo stesso spazio, e il fumetto ha lo stesso margine su tutti i lati.
-                    val label = if (media == null) message.kind.label() else null
+                    val article = message.article?.takeIf { !it.short }
+                    val label = if (media == null && article == null) message.kind.label() else null
                     // Il nome del file è già nella riga del documento: qui va solo la didascalia.
                     // Il testo di uno sticker è la sua emoji: con il disegno davanti non serve.
-                    val body = if (bare || message.kind == ContentKind.File && message.text == media?.fileName) "" else message.text
-                    val hasAttachment = media != null || label != null
+                    val body = if (bare || article != null || message.kind == ContentKind.File && message.text == media?.fileName) "" else message.text
+                    val hasAttachment = media != null || article != null || label != null
                     val hasReply = message.reply != null
                     val hasBody = body.isNotBlank()
                     val hasPreview = message.preview != null
+                    // Le reazioni da mostrare, comprese quelle appena tolte che si stanno ritirando.
+                    val reactionPills = rememberReactionPills(message.id, message.reactions)
+                    val pills = remember(reactionPills, message.reactions, reactionPills.removed) { reactionPills.update(message.reactions) }
                     // Foto, video e GIF da bordo a bordo: l'immagine tocca i bordi del fumetto e ne prende gli angoli. Senza didascalia
                     // né altro sotto, l'ora sta sulla foto in una pillola scura invece che in una riga a parte.
                     val edge = (album != null || (media != null && message.kind in listOf(ContentKind.Photo, ContentKind.Video, ContentKind.Gif))) && message.reply == null
-                    val pill = (edge || bare) && !hasBody && !hasPreview && message.reactions.isEmpty() && !message.forwarded && message.buttons.isEmpty()
+                    val pill = (edge || bare) && !hasBody && !hasPreview && pills.isEmpty() && !message.forwarded && message.buttons.isEmpty()
                     val gap = Modifier.padding(top = if (edge) BUBBLE_PADDING else BUBBLE_GAP)
                     // Foto, video e gallerie riempiono il fumetto: larghezza minima 272 dp (verticali 248 dp
                     // dentro il margine), 364 dp per le orizzontali e le gallerie a bordo.
@@ -1706,11 +1897,18 @@ private fun MessageBlock(
                                         timePill?.invoke(this)
                                     }
                                 }
+                                article != null -> ArticleCard(
+                                    article, foreground, secondary,
+                                    button = if (dark) colors.onInverseSecondary.copy(alpha = 0.25f) else colors.raised,
+                                    files, onDownload,
+                                    Modifier.fillBubble(1000.dp),
+                                    onOpen = onOpenArticle,
+                                )
                                 message.videoNote != null -> NoteBubble(message.videoNote!!, files, onDownload, onPlayNote, timePill)
                                 roundVideo -> SecretNoteTile(message, onOpenSecret, timePill)
                                 message.secret != null -> SecretTile(message, onOpenSecret)
                                 media != null && message.kind == ContentKind.Voice ->
-                                    VoiceBubble(media, files, player, mine, onPlay = { path -> onPlayVoice(media, path) }, onDownload = onDownload, listenOnce = message.listenOnce)
+                                    VoiceBubble(media, files, player, mine, onPlay = { path -> onPlayVoice(media, path) }, onDownload = onDownload, listenOnce = message.listenOnce, canTranscribe = state.secret == null)
                                 media != null && bare -> {
                                     val name = "Sticker " + message.text
                                     Box {
@@ -1755,6 +1953,7 @@ private fun MessageBlock(
                                 BasicText(
                                     styledText(body, message.links, message.styles, foreground, revealed, { revealed = revealed + it }, onLink),
                                     style = type.body.copy(lineHeight = 21.sp, color = foreground),
+                                    inlineContent = customEmojiContent(message.styles, foreground, type.body.fontSize, moving = true),
                                 )
                             }
                         }
@@ -1766,9 +1965,9 @@ private fun MessageBlock(
                             })
                         }
                     }
-                    if (message.reactions.isNotEmpty()) {
+                    if (pills.isNotEmpty()) {
                         Box(if (hasReply || hasAttachment || hasBody || hasPreview) gap else Modifier) {
-                            Reactions(message.reactions, dark, onReact)
+                            Reactions(pills, dark, onReact, onGone = { reactionPills.remove(it) })
                         }
                     }
                     if (message.buttons.isNotEmpty()) {
@@ -1801,6 +2000,7 @@ private fun MessageBlock(
                     }
                 }
             }
+            if (selection != null) MessageSelectionOverlay(selection, Modifier.matchParentSize())
         }
         val failed = (album?.members ?: listOf(message)).filter { it.sendState == SendState.Failed }
         if (failed.isNotEmpty()) NotSentRow(failed, onRetry)
@@ -1878,7 +2078,9 @@ private fun MessageTime(message: MessageItem, state: ConversationState, mine: Bo
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (message.id in LocalPinnedIds.current) PinIcon(color, Modifier.named(tr(R.string.messaggio_fissato)), size = 12.dp)
-        val time = (if (message.edited) tr(R.string.modificato) else "") + formatHour(message.date)
+        if (message.timer > 0) ClockIcon(color, Modifier.size(12.dp).named(tr(R.string.messaggi_a_tempo)))
+        val time = (if (message.timer > 0) secretTimerLabel(message.timer) + " · " else "") +
+            (if (message.edited) tr(R.string.modificato) else "") + formatHour(message.date)
         NtnText(time, type.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp), color = color)
         if (mine && state.kind != ChatKind.Saved) {
             when (message.sendState) {
@@ -2083,32 +2285,53 @@ private val BUBBLE_GAP = 6.dp
 // Le reazioni sotto il testo: una pillola per emoji con il numero; la propria è evidenziata.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Reactions(reactions: List<ReactionItem>, mine: Boolean, onReact: (ReactionItem) -> Unit) {
+private fun Reactions(pills: List<ReactionPill>, mine: Boolean, onReact: (ReactionItem) -> Unit, onGone: (key: String) -> Unit) {
     val colors = NtnTheme.colors
     FlowRow(
         Modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        reactions.forEach { reaction ->
+        pills.forEach { pill -> key(pill.reaction.key) {
+            val reaction = pill.reaction
+            val scale = remember { Animatable(if (pill.fresh) PILL_SMALL else 1f) }
+            LaunchedEffect(pill.leaving) {
+                if (pill.leaving) {
+                    scale.animateTo(PILL_SMALL, tween(PILL_LEAVE_MS, easing = FastOutLinearInEasing))
+                    onGone(reaction.key)
+                } else {
+                    scale.animateTo(1f, bounce())
+                }
+            }
             // Sul fumetto scuro le pillole sono chiare, e viceversa; la propria ha un contorno.
             val fill = if (mine) colors.onInverseSecondary.copy(alpha = 0.25f) else colors.quote
             val ink = if (mine) colors.onInverse else colors.text
             Row(
                 Modifier
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                        if (pill.leaving) alpha = ((scale.value - PILL_SMALL) / (1f - PILL_SMALL)).coerceIn(0f, 1f)
+                    }
                     .heightIn(min = 28.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(fill)
                     .then(if (reaction.chosen) Modifier.border(1.5.dp, ink, RoundedCornerShape(14.dp)) else Modifier)
-                    .clickable(enabled = reaction.canToggle, role = Role.Button) { onReact(reaction) }
+                    .clickable(enabled = reaction.canToggle && !pill.leaving, role = Role.Button) { onReact(reaction) }
                     .padding(horizontal = 10.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                NtnText(emojiInColor(reaction.emoji), NtnTheme.type.bodySmall.copy(fontSize = 14.sp), color = ink)
+                if (reaction.customId != 0L) {
+                    val source = LocalCustomEmojis.current
+                    LaunchedEffect(source, reaction.customId) { source?.request(listOf(reaction.customId)) }
+                    CustomEmojiView(reaction.customId, reaction.emoji, ink, 14.sp, Modifier.size(18.dp))
+                } else {
+                    NtnText(emojiInColor(reaction.emoji), NtnTheme.type.bodySmall.copy(fontSize = 14.sp), color = ink)
+                }
                 NtnText(reaction.count.toString(), NtnTheme.type.bodySmall.copy(fontSize = 12.sp), color = ink)
             }
-        }
+        } }
     }
 }
 
@@ -2190,22 +2413,6 @@ private fun ModeStrip(mode: ComposerMode, onCancel: () -> Unit) {
     }
 }
 
-// Il testo della barra di scrittura. Sta in un posto solo, il campo stesso: con due copie da tenere
-// allineate, scrivendo in fretta la più vecchia poteva cancellare le ultime lettere.
-private class MessageField(initial: String) {
-    val state = TextFieldState(initial)
-    // L'ultimo testo messo dall'app (bozza, modifica, barra svuotata), per distinguerlo da quello scritto a mano.
-    var placed = initial
-        private set
-
-    operator fun getValue(owner: Any?, property: KProperty<*>): String = state.text.toString()
-
-    operator fun setValue(owner: Any?, property: KProperty<*>, value: String) {
-        placed = value
-        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
-    }
-}
-
 // Barra di scrittura: pillola da 56dp con il + per allegare, e pulsante invertito
 // a destra: freccia per inviare il testo, microfono quando la barra è vuota.
 // Un tocco sul microfono lo cambia in videocamera e viceversa; tenendo premuto si registra. Si annulla
@@ -2245,6 +2452,11 @@ private fun Composer(
     val colors = NtnTheme.colors
     val text by field
     val canSend = text.isNotBlank() || hasAttachment
+    // Premendo Invia il pulsante si stringe in un quadrato stondato, poi torna tondo con la molla. Vale anche per il
+    // microfono, che dopo l'invio prende subito il suo posto: così il ritorno non si interrompe.
+    val sendTouches = remember { MutableInteractionSource() }
+    val sendPressed = heldPress(sendTouches)
+    val squeeze = animateFloatAsState(if (sendPressed) 1f else 0f, bounce(), label = "pulsante di invio")
     // Il campo è quello nuovo di Compose (con TextFieldState): è l'unico che dice ad Android di
     // accettare immagini dalla tastiera.
     val latestChange by rememberUpdatedState(onTextChange)
@@ -2331,10 +2543,10 @@ private fun Composer(
                     )
                 }
             }
-        } else BasicTextField(
+        } else FormatMenu(field.state, Modifier.weight(1f)) { menu -> BasicTextField(
             state = field.state,
             // Le immagini che arrivano dalla tastiera o dal menu "Incolla" del campo di testo.
-            modifier = Modifier.weight(1f).focusRequester(fieldFocus).contentReceiver(
+            modifier = menu.focusRequester(fieldFocus).contentReceiver(
                 object : ReceiveContentListener {
                     override fun onReceive(transferableContent: TransferableContent): TransferableContent? {
                         if (!transferableContent.hasMediaType(MediaType.Image)) return transferableContent
@@ -2348,6 +2560,7 @@ private fun Composer(
             ),
             textStyle = NtnTheme.type.body.copy(color = colors.text),
             cursorBrush = SolidColor(colors.text),
+            inputTransformation = ReplacedFormat,
             lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorator = TextFieldDecorator { inner ->
@@ -2391,14 +2604,14 @@ private fun Composer(
                     }
                 }
             },
-        )
+        ) }
         if (locked) {
             Box(
                 Modifier
                     .size(56.dp)
-                    .clip(CircleShape)
+                    .squeezed(squeeze)
                     .background(colors.inverse)
-                    .clickable(role = Role.Button) { onRecordEnd(false) },
+                    .clickable(sendTouches, LocalIndication.current, role = Role.Button) { onRecordEnd(false) },
                 contentAlignment = Alignment.Center,
             ) {
                 SendIcon(colors.onInverse)
@@ -2407,9 +2620,9 @@ private fun Composer(
             Box(
                 Modifier
                     .size(56.dp)
-                    .clip(CircleShape)
+                    .squeezed(squeeze)
                     .background(if (canSend) colors.inverse else colors.raised)
-                    .clickable(enabled = canSend, role = Role.Button, onClick = onSend),
+                    .clickable(sendTouches, LocalIndication.current, enabled = canSend, role = Role.Button, onClick = onSend),
                 contentAlignment = Alignment.Center,
             ) {
                 SendIcon(if (canSend) colors.onInverse else colors.idle)
@@ -2435,7 +2648,7 @@ private fun Composer(
                 Box(
                     Modifier
                         .size(56.dp)
-                        .clip(CircleShape)
+                        .squeezed(squeeze)
                         .background(if (recording) NothingRed else colors.inverse)
                         // Con il lettore di schermo non si può tenere premuto: un tocco avvia la registrazione già bloccata.
                         .semantics {

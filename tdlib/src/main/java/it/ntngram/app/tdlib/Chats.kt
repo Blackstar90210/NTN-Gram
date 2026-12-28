@@ -39,6 +39,8 @@ data class ChatSummary(
     val photo: AvatarPhoto? = null,
     // Falso nei canali degli altri e nei gruppi dove l'utente non può scrivere.
     val canSend: Boolean = true,
+    // Solo nelle chat segrete. Per loro lastMessage non ha mai il testo, solo la data.
+    val secret: SecretState? = null,
 )
 
 // Tiene la lista chat principale allineata agli aggiornamenti di TDLib,
@@ -51,6 +53,8 @@ internal class ChatStore {
     private val archivePositions = HashMap<Long, TdApi.ChatPosition>()
     private val userNames = HashMap<Long, String>()
     private val bots = HashSet<Long>()
+    // Le persone vere: né bot né account eliminati, né l'assistenza di Telegram.
+    private val people = HashSet<Long>()
     private val userPhotos = HashMap<Long, AvatarPhoto>()
     private val userStatuses = HashMap<Long, TdApi.UserStatus>()
     private val supergroups = HashMap<Long, TdApi.Supergroup>()
@@ -58,6 +62,7 @@ internal class ChatStore {
     private val forumSupergroups = HashSet<Long>()
     private val scopeMuteFor = HashMap<ChatKind, Int>()
     private var myUserId = 0L
+    private val secrets = HashMap<Int, TdApi.SecretChat>()
     // Quanti sono in un canale o in un supergruppo: il gruppo da solo non lo dice, arriva con le sue informazioni complete.
     private val peopleCounts = HashMap<Long, Int>()
 
@@ -143,6 +148,7 @@ internal class ChatStore {
                 update.user.profilePhoto.toAvatar()?.let { userPhotos[update.user.id] = it } ?: userPhotos.remove(update.user.id)
                 userStatuses[update.user.id] = update.user.status
                 if (update.user.type is TdApi.UserTypeBot) bots.add(update.user.id)
+                if (update.user.type is TdApi.UserTypeRegular && !update.user.isSupport) people.add(update.user.id) else people.remove(update.user.id)
                 return false
             }
             is TdApi.UpdateChatReplyMarkup -> {
@@ -173,7 +179,9 @@ internal class ChatStore {
                     before.status.rights() == update.basicGroup.status.rights()
                 ) return false
             }
+            is TdApi.UpdateSecretChat -> secrets[update.secretChat.id] = update.secretChat
             is TdApi.UpdateChatPermissions -> chats[update.chatId]?.permissions = update.permissions
+            is TdApi.UpdateChatHasProtectedContent -> chats[update.chatId]?.hasProtectedContent = update.hasProtectedContent
             else -> return false
         }
         publish()
@@ -230,6 +238,31 @@ internal class ChatStore {
 
     @Synchronized
     fun chat(id: Long): TdApi.Chat? = chats[id]
+
+    @Synchronized
+    fun secretChat(chatId: Long): TdApi.SecretChat? =
+        (chats[chatId]?.type as? TdApi.ChatTypeSecret)?.let { secrets[it.secretChatId] }
+
+    @Synchronized
+    fun isPerson(userId: Long): Boolean = userId in people && userId != myUserId
+
+    @Synchronized
+    fun isSecret(chatId: Long): Boolean = chats[chatId]?.type is TdApi.ChatTypeSecret
+
+    // null se non è una chat segreta. Finché TDLib non ne ha detto lo stato, è in attesa.
+    @Synchronized
+    fun secretState(chatId: Long): SecretState? =
+        if (isSecret(chatId)) secretChat(chatId)?.state.toSecretState() else null
+
+    // La chat segreta aperta (o in attesa) con una persona, la più recente.
+    @Synchronized
+    fun secretChatWith(userId: Long): Long? = chats.values
+        .filter { chat -> (chat.type as? TdApi.ChatTypeSecret)?.userId == userId && secretState(chat.id) != SecretState.Closed }
+        .maxByOrNull { (it.type as TdApi.ChatTypeSecret).secretChatId }?.id
+
+    @Synchronized
+    fun hasOpenSecretChats(): Boolean =
+        chats.values.any { it.type is TdApi.ChatTypeSecret && secretState(it.id) != SecretState.Closed }
 
     @Synchronized
     fun userName(id: Long): String? = userNames[id]
@@ -341,6 +374,7 @@ internal class ChatStore {
             val group = basicGroups[type.basicGroupId]
             group?.isActive != false && canWrite(group?.status, chat.permissions, open = false)
         }
+        is TdApi.ChatTypeSecret -> secretState(chat.id) == SecretState.Ready
         else -> true
     }
 
@@ -351,6 +385,7 @@ internal class ChatStore {
         return when (val type = chat.type) {
             is TdApi.ChatTypeSupergroup -> canPin(type.isChannel, supergroups[type.supergroupId]?.status, chat.permissions)
             is TdApi.ChatTypeBasicGroup -> basicGroups[type.basicGroupId]?.let { it.isActive && canPin(false, it.status, chat.permissions) } == true
+            is TdApi.ChatTypeSecret -> false
             else -> true
         }
     }
@@ -393,6 +428,8 @@ internal class ChatStore {
         supergroups.clear()
         basicGroups.clear()
         forumSupergroups.clear()
+        secrets.clear()
+        people.clear()
         bots.clear()
         botStarts.clear()
         peopleCounts.clear()
@@ -449,11 +486,17 @@ internal class ChatStore {
 
     private fun TdApi.Chat.toSummary(pinned: Boolean): ChatSummary {
         val kind = kind()
+        val secret = secretState(id)
         return ChatSummary(
             id = id,
             title = if (kind == ChatKind.Saved) TdLabels.savedMessages else title,
             kind = kind,
-            lastMessage = lastMessage?.toLastMessage(kind),
+            // Di una chat segreta l'elenco non dice niente: né testo né chi ha scritto.
+            lastMessage = if (secret != null) {
+                lastMessage?.let { LastMessage(ContentKind.Service, "", outgoing = false, senderName = null, date = it.date) }
+            } else {
+                lastMessage?.toLastMessage(kind)
+            },
             // Gruppo con argomenti non ancora contato: niente numero piuttosto che quello vecchio
             // di Telegram, che poi sparirebbe; compare appena arrivano le somme degli argomenti.
             unreadCount = forumCounts[id]?.let { it.unread + maxOf(0, unreadCount - it.chatUnread) }
@@ -468,10 +511,11 @@ internal class ChatStore {
             pinned = pinned,
             markedUnread = isMarkedAsUnread,
             archived = id in archivePositions,
-            canDeleteForAll = kind == ChatKind.Private && canBeDeletedForAllUsers,
+            canDeleteForAll = kind == ChatKind.Private && secret == null && canBeDeletedForAllUsers,
             isForum = isForum(),
             photo = photo.toAvatar(),
             canSend = canPost(this),
+            secret = secret,
         )
     }
 
@@ -531,6 +575,8 @@ internal class ChatStore {
 // Tipo di contenuto e testo leggibile (testo, didascalia, nome del file...).
 internal fun TdApi.MessageContent.describe(): Pair<ContentKind, String> = when (val content = this) {
     is TdApi.MessageText -> ContentKind.Text to content.text.text
+    // Un articolo senza parole (solo foto, per esempio) resta un messaggio generico.
+    is TdApi.MessageRichMessage -> content.message.plainText().text.let { (if (it.isBlank()) ContentKind.Other else ContentKind.Text) to it }
     // Telegram manda così un messaggio fatto di una sola emoji, e così il dado e gli altri giochi a sorte: qui sono testo.
     is TdApi.MessageAnimatedEmoji -> ContentKind.Text to content.emoji
     is TdApi.MessageDice -> ContentKind.Text to content.emoji

@@ -1,5 +1,7 @@
 package it.ntngram.app.designsystem
 
+import android.icu.lang.UCharacter
+import android.icu.lang.UProperty
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -41,7 +43,7 @@ fun NtnText(
     maxLines: Int = Int.MAX_VALUE,
 ) {
     BasicText(
-        text = text,
+        text = symbolsInColor(text),
         modifier = modifier,
         style = style.copy(color = color),
         maxLines = maxLines,
@@ -53,6 +55,29 @@ fun NtnText(
 // disegnarle come simboli di testo. Vale solo a schermo: a Telegram torna l'emoji com'è arrivata.
 fun emojiInColor(emoji: String): String =
     if (emoji.codePointCount(0, emoji.length) == 1) emoji + "\uFE0F" else emoji
+
+// Dentro un testo, i simboli che sono anche emoji (☺, ☃, ✉, ✔) senza il segno "a colori" si disegnano in bianco e nero:
+// ☺ e ☹ con il carattere Geist, gli altri con i simboli del telefono. Il segno si aggiunge solo a schermo;
+// se c'è già, se è chiesta la forma di testo o se segue il colore della pelle, non cambia niente.
+fun symbolsInColor(text: String, isSymbol: (Int) -> Boolean = ::isTextEmoji): String {
+    if (text.none { it in '\u2600'..'\u27BF' || it == '\uD83C' || it == '\uD83D' }) return text
+    return buildString(text.length + 8) {
+        var i = 0
+        while (i < text.length) {
+            val code = text.codePointAt(i)
+            appendCodePoint(code)
+            i += Character.charCount(code)
+            if ((code in 0x2600..0x27BF || code >= 0x1F000) && isSymbol(code)) {
+                val next = if (i < text.length) text.codePointAt(i) else 0
+                if (next != 0xFE0F && next != 0xFE0E && next !in 0x1F3FB..0x1F3FF) append('\uFE0F')
+            }
+        }
+    }
+}
+
+// Emoji che senza il segno valgono come testo.
+private fun isTextEmoji(code: Int): Boolean =
+    UCharacter.hasBinaryProperty(code, UProperty.EMOJI) && !UCharacter.hasBinaryProperty(code, UProperty.EMOJI_PRESENTATION)
 
 // Titolo di sezione in maiuscolo, come "FISSATE" nella lista chat.
 @Composable

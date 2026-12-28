@@ -169,7 +169,7 @@ internal fun TdApi.MessageContent.secretMedia(type: TdApi.MessageSelfDestructTyp
     return SecretMedia(media, (type as? TdApi.MessageSelfDestructTypeTimer)?.selfDestructTime ?: 0, endsAt)
 }
 
-private fun TdApi.Video.toMedia(): Media =
+internal fun TdApi.Video.toMedia(): Media =
     Media(thumbnail.imageFile()?.id, video.id, minithumbnail?.data, width, height, duration, fileName, mimeType, video.size)
 
 internal fun TdApi.Animation.toMedia(): Media =
@@ -201,5 +201,6 @@ internal fun TdApi.MessageContent.files(): Array<TdApi.File?> = when (val c = th
     is TdApi.MessageVoiceNote -> arrayOf(c.voiceNote.voice)
     is TdApi.MessageVideoNote -> arrayOf(c.videoNote.thumbnail?.file, c.videoNote.video)
     is TdApi.MessageText -> c.linkPreview?.photo()?.sizes?.map { it.photo }?.toTypedArray() ?: emptyArray()
+    is TdApi.MessageRichMessage -> c.message.files().toTypedArray()
     else -> emptyArray()
 }

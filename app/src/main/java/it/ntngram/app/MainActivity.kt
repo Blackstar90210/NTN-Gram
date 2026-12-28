@@ -1,5 +1,7 @@
 package it.ntngram.app
 
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.key
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -134,15 +136,50 @@ class MainActivity : ComponentActivity() {
         // La scorciatoia "Chat da leggere" dell'icona.
         if (intent.getBooleanExtra(EXTRA_SHOW_UNREAD, false)) ListRequest.showToRead()
         val chatId = intent.getLongExtra(EXTRA_CHAT_ID, 0L)
-        if (chatId != 0L) OpenChatRequest.request(chatId, intent.getIntExtra(EXTRA_TOPIC_ID, 0), intent.getLongExtra(EXTRA_FOCUS_MESSAGE, 0L))
+        val accounts = (application as NtnGramApp).accounts
+        // Una chat senza account è del primo: le notifiche di quando ce n'era uno solo non lo dicevano.
+        val slot = when (val number = intent.getIntExtra(EXTRA_ACCOUNT, if (chatId != 0L) 0 else -1)) {
+            -1 -> null
+            EXTRA_FIRST_ACCOUNT -> accounts.first
+            else -> accounts.byNumber(number)
+        } ?: return
+        if (chatId != 0L) {
+            OpenChatRequest.request(chatId, intent.getIntExtra(EXTRA_TOPIC_ID, 0), intent.getLongExtra(EXTRA_FOCUS_MESSAGE, 0L), slot.number)
+        }
+        accounts.switchTo(slot)
     }
 }
 
 // Sceglie la pagina in base allo stato dell'accesso di TDLib.
 @Composable
 private fun Root(app: NtnGramApp) {
-    val telegram = app.telegram
+    val slot by app.accounts.active.collectAsState()
+    // Cambiando account si riparte dalla sua lista delle chat: niente di quello che era aperto passa all'altro.
+    key(slot.number) { AccountRoot(app, slot) }
+    // La risposta a "Cerca aggiornamenti".
+    UpdateDialog()
+}
+
+private const val INSIDE = "dentro"
+
+@Composable
+private fun AccountRoot(app: NtnGramApp, slot: AccountSlot) {
+    val telegram = slot.telegram
     val status by telegram.status.collectAsState()
+    val auth = status.authorization
+    // Accendendo o spegnendo le chat segrete TDLib si riavvia: dopo si ritrova la pagina che era aperta.
+    val inside = rememberSaveableStateHolder()
+    LaunchedEffect(auth) {
+        if (auth == Authorization.LoggingOut || auth == Authorization.WaitPhoneNumber) inside.removeState(INSIDE)
+    }
+    val cancelAdding: (() -> Unit)? = if (app.accounts.isPending(slot)) app.accounts::cancelAdding else null
+    BackHandler(enabled = cancelAdding != null) { cancelAdding?.invoke() }
+    CompositionLocalProvider(LocalCancelAdding provides cancelAdding) { AccountPages(app, slot, status, inside) }
+}
+
+@Composable
+private fun AccountPages(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus, inside: SaveableStateHolder) {
+    val telegram = slot.telegram
     val auth = status.authorization
     // "Cambia numero" riporta alla pagina del numero finché TDLib non cambia stato.
     var changingNumber by remember(auth) { mutableStateOf(false) }
@@ -153,24 +190,26 @@ private fun Root(app: NtnGramApp) {
             PhoneScreen(telegram, onSubmitted = { changingNumber = false })
         auth is Authorization.WaitCode -> CodeScreen(telegram, auth, onChangeNumber = showPhone)
         auth is Authorization.WaitPassword -> PasswordScreen(telegram, auth)
-        auth == Authorization.Ready -> SignedIn(app, status)
+        auth == Authorization.Ready -> inside.SaveableStateProvider(INSIDE) { SignedIn(app, slot, status) }
         auth == Authorization.WaitEmail || auth == Authorization.WaitRegistration ||
             auth == Authorization.WaitOtherDevice || auth == Authorization.Other ->
             UnsupportedScreen(auth, onChangeNumber = showPhone)
         else -> StatusScreen(status)
     }
-    // La risposta a "Cerca aggiornamenti".
-    UpdateDialog()
 }
 
 // Dopo l'accesso: la lista chat, e le impostazioni dal pulsante del profilo.
 @Composable
-private fun SignedIn(app: NtnGramApp, status: TelegramStatus) {
+private fun SignedIn(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus) {
     val offline = rememberOffline(status.connection)
-    val telegram = app.telegram
+    val telegram = slot.telegram
     val scope = rememberCoroutineScope()
     val chatActions = rememberChatListActions(
-        telegram::chatAction,
+        { chatId, action, readUpTo ->
+            // Di una chat segreta chiusa non resta nemmeno la bozza.
+            if (action == ChatAction.Delete && telegram.isSecret(chatId)) slot.drafts.forget(chatId)
+            telegram.chatAction(chatId, action, readUpTo)
+        },
         telegram::lastMessageId,
         telegram::reorderPinned,
         mute = { chatId, seconds -> scope.launch { runCatching { telegram.setChatMute(chatId, seconds) } } },
@@ -322,7 +361,8 @@ private fun SignedIn(app: NtnGramApp, status: TelegramStatus) {
     // Una chat chiesta da una notifica si apre sopra tutto il resto.
     val requestedChat by OpenChatRequest.request.collectAsState()
     LaunchedEffect(requestedChat) {
-        requestedChat?.let { request ->
+        // Quella di un altro account la apre la sua pagina, che sta per comparire.
+        requestedChat?.takeIf { it.account == null || it.account == slot.number }?.let { request ->
             OpenChatRequest.consume()
             // In "scope" e non qui: consumare la richiesta fa ripartire questo effetto, che annullerebbe
             // l'attesa dell'argomento. Se Telegram non risponde in 3 secondi si apre la lista degli argomenti.
@@ -620,6 +660,7 @@ private fun SignedIn(app: NtnGramApp, status: TelegramStatus) {
     CompositionLocalProvider(
         LocalFiles provides filesState,
         LocalDownload provides app.transfers::download,
+        LocalCustomEmojis provides telegram.customEmojis,
         LocalCancelDownload provides app.transfers::cancel,
         LocalShowPhotos provides showPhotos,
         LocalVoicePlayer provides voicePlayer,
@@ -707,7 +748,7 @@ private fun SignedIn(app: NtnGramApp, status: TelegramStatus) {
                                     showSearch = true
                                 },
                                 onLink = onLink,
-                                forwardChats = (chats + archived).filter { it.canSend },
+                                forwardChats = (chats + archived).filter { it.canSend && it.secret == null },
                                 forwardTopChats = telegram::topChatIds,
                                 onForward = { messageIds, toChatId -> forward(target.id, messageIds, toChatId) },
                                 onBack = close,
@@ -751,6 +792,13 @@ private fun SignedIn(app: NtnGramApp, status: TelegramStatus) {
                                 },
                                 onOpenMessages = { openMessages(target.id) },
                                 onShowMessage = { messageId, topicId -> openOrigin(target.id, messageId, topicId) },
+                                // Chiusa la chat segreta non c'è più niente da mostrare: si torna alla lista.
+                                onCloseSecret = {
+                                    forgetReturn()
+                                    profileChatId = null
+                                    openChatId = null
+                                    app.actions.launch { runCatching { app.accounts.closeSecretChat(slot, target.id) } }
+                                },
                                 onOpenProfile = ::openProfile,
                                 onLink = {
                                     closeProfiles()
@@ -763,7 +811,8 @@ private fun SignedIn(app: NtnGramApp, status: TelegramStatus) {
                             val payload = sharePayload
                             BackHandler { ShareRequest.clear() }
                             SharePicker(
-                                chats.filter { it.canSend },
+                                chats.filter { it.canSend && it.secret == null },
+                                accounts = app.accounts,
                                 summary = payload?.text?.takeIf { it.isNotBlank() } ?: tr(R.string.immagine),
                                 onPick = ShareRequest::choose,
                                 onCancel = ShareRequest::clear,

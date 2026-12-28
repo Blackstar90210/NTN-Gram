@@ -78,18 +78,20 @@ fun formatListTime(unixSeconds: Int): String {
     }
 }
 
-// Separatore dei giorni nella conversazione, in maiuscolo come le etichette Nothing.
-fun formatDayTitle(unixSeconds: Int): String {
+// "Oggi", "Ieri", poi la data per esteso.
+fun formatDay(unixSeconds: Int): String {
     val day = zoned(unixSeconds).toLocalDate()
     val today = today()
-    val text = when {
+    return when {
         day == today -> tr(R.string.oggi)
         day == today.minusDays(1) -> tr(R.string.ieri_2)
         day.year == today.year -> day.format(dayTitleFormat)
         else -> day.format(dayTitleYearFormat)
     }
-    return text.uppercase(textLocale)
 }
+
+// Separatore dei giorni nella conversazione, in maiuscolo come le etichette Nothing.
+fun formatDayTitle(unixSeconds: Int): String = formatDay(unixSeconds).uppercase(textLocale)
 
 // "ultimo accesso alle 18:02", "ultimo accesso ieri alle 9:15"...
 fun formatLastSeen(unixSeconds: Int): String {

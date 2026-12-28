@@ -1,5 +1,6 @@
 package it.ntngram.app.designsystem
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,7 +36,7 @@ fun Avatar(initial: String, modifier: Modifier = Modifier, size: Dp = 48.dp, col
     ) {
         NtnText(
             initial,
-            NtnTheme.type.number.copy(fontSize = (size.value * 0.46f).sp, lineHeight = (size.value * 0.46f).sp),
+            NtnTheme.type.initial.copy(fontSize = (size.value * 0.46f).sp, lineHeight = (size.value * 0.46f).sp),
         )
     }
 }
@@ -103,13 +104,20 @@ fun MentionBadge() {
 
 // Pulsante rotondo da 56dp della barra in basso.
 @Composable
-fun NavCircle(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun NavCircle(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    // Cosa fa la pressione lunga, per il lettore di schermo.
+    longClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
         modifier
             .size(56.dp)
             .clip(CircleShape)
             .background(NtnTheme.colors.navSide)
-            .clickable(role = Role.Button, onClick = onClick),
+            .combinedClickable(role = Role.Button, onLongClickLabel = longClickLabel, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         content()

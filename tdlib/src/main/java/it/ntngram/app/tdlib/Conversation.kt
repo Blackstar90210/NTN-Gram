@@ -42,6 +42,8 @@ data class MessageActions(
     val canGetViewers: Boolean,
     val canForward: Boolean = false,
     val canPin: Boolean = false,
+    // Falso nelle chat con i contenuti protetti e nei messaggi che chi li manda ha protetto.
+    val canCopy: Boolean = true,
 )
 
 // Cosa sta facendo qualcuno nella chat aperta, mostrato sotto il nome.
@@ -65,10 +67,11 @@ enum class LinkKind { Url, Mention, Hashtag, Email, Phone }
 // target: l'indirizzo per i link, "@nome" o l'id della persona per le menzioni, "#tag" per gli hashtag.
 data class TextLink(val start: Int, val end: Int, val kind: LinkKind, val target: String, val userId: Long = 0)
 
-enum class StyleKind { Bold, Italic, Underline, Strike, Spoiler, Code, Pre, Quote }
+enum class StyleKind { Bold, Italic, Underline, Strike, Spoiler, Code, Pre, Quote, CustomEmoji }
 
 // Un tratto di testo con la sua formattazione: grassetto, corsivo, spoiler e così via.
-data class TextStyleSpan(val start: Int, val end: Int, val kind: StyleKind)
+// emojiId: solo per le emoji personalizzate, il numero del disegno (vedi CustomEmojis.kt).
+data class TextStyleSpan(val start: Int, val end: Int, val kind: StyleKind, val emojiId: Long = 0)
 
 // Il riquadro sotto un messaggio con un link: sito, titolo, descrizione e foto.
 data class LinkPreviewInfo(
@@ -81,7 +84,10 @@ data class LinkPreviewInfo(
 
 // Una reazione sotto un messaggio. Le reazioni con emoji personalizzate o a pagamento si
 // vedono ma non si toccano: canToggle è false.
-data class ReactionItem(val emoji: String, val count: Int, val chosen: Boolean, val canToggle: Boolean = true)
+// customId: il numero del disegno se è una emoji personalizzata, 0 altrimenti.
+data class ReactionItem(val emoji: String, val count: Int, val chosen: Boolean, val canToggle: Boolean = true, val customId: Long = 0) {
+    val key: String get() = if (customId != 0L) "#$customId" else emoji
+}
 
 // Una GIF da scegliere: una delle proprie salvate o un risultato della ricerca.
 class GifItem internal constructor(
@@ -128,6 +134,8 @@ data class MessageItem(
     val links: List<TextLink> = emptyList(),
     val styles: List<TextStyleSpan> = emptyList(),
     val preview: LinkPreviewInfo? = null,
+    // Un articolo: text ne contiene le parole, qui ci sono titoli, foto e tabelle.
+    val article: Article? = null,
     val reactions: List<ReactionItem> = emptyList(),
     // Menziona l'utente o ha una reazione che non ha ancora visto: il fumetto si evidenzia.
     val attention: Boolean = false,
@@ -150,6 +158,8 @@ data class MessageItem(
     val videoNote: Media? = null,
     // Vocale che si cancella dopo l'ascolto: non si trascrive, o il testo resterebbe.
     val listenOnce: Boolean = false,
+    // Nelle chat segrete: quanti secondi dopo la lettura sparisce, 0 se resta.
+    val timer: Int = 0,
 )
 
 data class ConversationState(
@@ -173,6 +183,13 @@ data class ConversationState(
     val mentionIds: List<Long> = emptyList(),
     val typing: List<Typing> = emptyList(),
     val canSend: Boolean = true,
+    // Contenuti protetti: niente screenshot, copia e inoltro.
+    val protectedContent: Boolean = false,
+    // Solo nelle chat segrete: allora protectedContent è sempre vero.
+    val secret: SecretState? = null,
+    // Nella chat normale con una persona vera: si può aprirne una segreta, o tornare a quella già aperta.
+    val canStartSecret: Boolean = false,
+    val secretChatId: Long? = null,
     val reachedStart: Boolean = false,
     val reachedEnd: Boolean = true,
     // Nei canali: quando si è entrati, per "Ti sei unito al canale"; 0 se non serve.
@@ -215,6 +232,7 @@ class Conversation internal constructor(
     private val repliedMessages = HashMap<Pair<Long, Long>, TdApi.Message?>()
     private val requestedReplies = HashSet<Pair<Long, Long>>()
     private var privateUserId = 0L
+    private val secret = store.isSecret(chatId)
     private var lastReadOutboxId = 0L
     // Fino a dove era letto all'apertura: serve a riaprire la chat da lì.
     private var openedReadInboxId = 0L
@@ -286,6 +304,9 @@ class Conversation internal constructor(
                 } else {
                     presence = store.userStatus(type.userId).toPresence()
                 }
+            } else if (type is TdApi.ChatTypeSecret) {
+                privateUserId = type.userId
+                presence = store.userStatus(type.userId).toPresence()
             }
         }
         Diag.log(
@@ -375,7 +396,7 @@ class Conversation internal constructor(
 
     // Una risposta pronta della tastiera del bot.
     fun sendReply(keyboard: BotKeyboard, button: BotButton) {
-        send(button.text, replyToId = keyboard.messageId.takeIf { keyboard.replies })
+        send(StyledText(button.text), replyToId = keyboard.messageId.takeIf { keyboard.replies })
         keyboardUsed(keyboard)
     }
 
@@ -615,7 +636,8 @@ class Conversation internal constructor(
             .sortedByDescending { it.date }
 
     // mentions: chi non ha un nome utente si menziona con (testo nel messaggio, id dell'utente).
-    fun send(text: String, replyToId: Long? = null, mentions: List<Pair<String, Long>> = emptyList()) {
+    fun send(message: StyledText, replyToId: Long? = null, mentions: List<Pair<String, Long>> = emptyList()) {
+        val text = message.text
         val taken = HashSet<Int>()
         val entities = mentions.mapNotNull { (label, userId) ->
             var start = text.indexOf(label)
@@ -626,8 +648,10 @@ class Conversation internal constructor(
                 taken.add(start)
                 TdApi.TextEntity(start, label.length, TdApi.TextEntityTypeMentionName(userId))
             }
-        }.sortedBy { it.offset }.toTypedArray()
-        val content = TdApi.InputMessageText(TdApi.FormattedText(text, entities), null, true)
+        }
+        // Per l'anteprima di un link Telegram dovrebbe leggere l'indirizzo: in una chat segreta non si chiede.
+        val preview = if (secret) TdApi.LinkPreviewOptions().apply { isDisabled = true } else null
+        val content = TdApi.InputMessageText(TdApi.FormattedText(text, (entities + message.entities()).inOrder()), preview, true)
         sendContent(content, replyToId)
     }
 
@@ -661,7 +685,7 @@ class Conversation internal constructor(
         } else {
             val a = gif.animation
             val input = TdApi.InputAnimation(TdApi.InputFileId(a.animation.id), null, IntArray(0), a.duration, a.width, a.height)
-            sendContent(TdApi.InputMessageAnimation(input, "".formatted(), false, false), replyToId)
+            sendContent(TdApi.InputMessageAnimation(input, StyledText("").formatted(), false, false), replyToId)
         }
     }
 
@@ -688,16 +712,16 @@ class Conversation internal constructor(
 
     // I file da inviare devono stare sul telefono: TDLib li carica da quel percorso.
     // timer: SEND_NORMAL, SEND_ONCE o i secondi (da 1 a 60) dopo l'apertura; solo nelle chat private.
-    fun sendPhoto(path: String, width: Int, height: Int, caption: String, replyToId: Long? = null, timer: Int = SEND_NORMAL) =
+    fun sendPhoto(path: String, width: Int, height: Int, caption: StyledText, replyToId: Long? = null, timer: Int = SEND_NORMAL) =
         sendContent(photoContent(path, width, height, caption).apply { selfDestructType = selfDestructOf(timer) }, replyToId)
 
-    fun sendVideo(path: String, width: Int, height: Int, duration: Int, caption: String, replyToId: Long? = null, timer: Int = SEND_NORMAL) =
+    fun sendVideo(path: String, width: Int, height: Int, duration: Int, caption: StyledText, replyToId: Long? = null, timer: Int = SEND_NORMAL) =
         sendContent(videoContent(path, width, height, duration, caption).apply { selfDestructType = selfDestructOf(timer) }, replyToId)
 
-    fun sendDocument(path: String, caption: String, replyToId: Long? = null) =
+    fun sendDocument(path: String, caption: StyledText, replyToId: Long? = null) =
         sendContent(documentContent(path, caption), replyToId)
 
-    private fun photoContent(path: String, width: Int, height: Int, caption: String): TdApi.InputMessagePhoto {
+    private fun photoContent(path: String, width: Int, height: Int, caption: StyledText): TdApi.InputMessagePhoto {
         val photo = TdApi.InputPhoto().apply {
             this.photo = TdApi.InputFileLocal(path)
             addedStickerFileIds = IntArray(0)
@@ -707,7 +731,7 @@ class Conversation internal constructor(
         return TdApi.InputMessagePhoto().apply { this.photo = photo; this.caption = caption.formatted() }
     }
 
-    private fun videoContent(path: String, width: Int, height: Int, duration: Int, caption: String): TdApi.InputMessageVideo {
+    private fun videoContent(path: String, width: Int, height: Int, duration: Int, caption: StyledText): TdApi.InputMessageVideo {
         val video = TdApi.InputVideo().apply {
             this.video = TdApi.InputFileLocal(path)
             addedStickerFileIds = IntArray(0)
@@ -719,18 +743,18 @@ class Conversation internal constructor(
         return TdApi.InputMessageVideo().apply { this.video = video; this.caption = caption.formatted() }
     }
 
-    private fun documentContent(path: String, caption: String): TdApi.InputMessageContent {
+    private fun documentContent(path: String, caption: StyledText): TdApi.InputMessageContent {
         val document = TdApi.InputDocument().apply { this.document = TdApi.InputFileLocal(path) }
         return TdApi.InputMessageDocument().apply { this.document = document; this.caption = caption.formatted() }
     }
 
     // Più file in un solo album (da 2 a 10): foto e video insieme, oppure solo documenti.
     // La didascalia va sul primo elemento (sull'ultimo con captionOnLast).
-    fun sendAlbum(items: List<AlbumItem>, caption: String, replyToId: Long? = null, captionOnLast: Boolean = false) {
+    fun sendAlbum(items: List<AlbumItem>, caption: StyledText, replyToId: Long? = null, captionOnLast: Boolean = false) {
         if (items.size < 2) return
         jumpToLatest()
         val contents = items.mapIndexed { index, item ->
-            val text = if (index == (if (captionOnLast) items.lastIndex else 0)) caption else ""
+            val text = if (index == (if (captionOnLast) items.lastIndex else 0)) caption else StyledText("")
             when (item.kind) {
                 AlbumItemKind.Photo -> photoContent(item.path, item.width, item.height, text)
                 AlbumItemKind.Video -> videoContent(item.path, item.width, item.height, item.duration, text)
@@ -742,7 +766,7 @@ class Conversation internal constructor(
     }
 
     // Vocale registrato in Ogg Opus. waveform: volume nel tempo, valori da 0 a 31. timer come per sendPhoto.
-    fun sendVoiceNote(path: String, duration: Int, waveform: IntArray, replyToId: Long? = null, caption: String = "", timer: Int = SEND_NORMAL) {
+    fun sendVoiceNote(path: String, duration: Int, waveform: IntArray, replyToId: Long? = null, caption: StyledText = StyledText(""), timer: Int = SEND_NORMAL) {
         val voice = TdApi.InputVoiceNote().apply {
             voiceNote = TdApi.InputFileLocal(path)
             this.duration = duration
@@ -771,8 +795,6 @@ class Conversation internal constructor(
         client().send(TdApi.SendMessage(chatId, messageTopic, replyTo, null, null, content), ::reportError)
     }
 
-    private fun String.formatted() = TdApi.FormattedText(this, emptyArray())
-
     private fun add(message: TdApi.Message) {
         messages[message.id] = message
         items.remove(message.id)
@@ -783,34 +805,39 @@ class Conversation internal constructor(
 
     private fun endOf(seconds: Double): Long = System.currentTimeMillis() + (seconds * 1000).toLong()
 
-    // Grassetto, corsivo e link messi da chi ha scritto restano sulle parole che non cambiano.
-    fun edit(messageId: Long, text: String) {
+    // Il testo o la didascalia di un messaggio, con i formati che si possono cambiare scrivendo.
+    fun editableText(messageId: Long): StyledText? {
+        val content = synchronized(this) { messages[messageId]?.content } ?: return null
+        return content.editableText()?.let { StyledText(it.text, joinStyles(it.styles().filter { span -> span.kind in WritableStyles })) }
+    }
+
+    // I link e gli altri formati messi da chi ha scritto restano sulle parole che non cambiano.
+    fun edit(messageId: Long, text: StyledText) {
         val original = synchronized(this) { messages[messageId]?.content } as? TdApi.MessageText
-        val entities = original?.let { keptEntities(it.text, text) } ?: emptyArray()
-        val content = TdApi.InputMessageText(TdApi.FormattedText(text, entities), original?.linkPreviewOptions, false)
+        val content = TdApi.InputMessageText(text.replacing(original?.text), original?.linkPreviewOptions, false)
         client().send(TdApi.EditMessageText(chatId, messageId, null, content), ::reportError)
     }
 
     // Cambia la didascalia di foto, video, GIF, file, audio e vocali.
-    fun editCaption(messageId: Long, caption: String) {
+    fun editCaption(messageId: Long, caption: StyledText) {
         val content = synchronized(this) { messages[messageId]?.content }
-        client().send(TdApi.EditMessageCaption(chatId, messageId, null, content.edited(caption), content.captionAbove()), ::reportError)
+        client().send(TdApi.EditMessageCaption(chatId, messageId, null, caption.replacing(content?.editableText()), content.captionAbove()), ::reportError)
     }
 
     // Sostituisce la foto o il video di un messaggio inviato; caption null lascia la sua didascalia.
     // Torna quando il file nuovo è arrivato a Telegram.
-    suspend fun replaceMedia(messageId: Long, item: AlbumItem, caption: String?) {
+    suspend fun replaceMedia(messageId: Long, item: AlbumItem, caption: StyledText?) {
         try {
             val old = synchronized(this) { messages[messageId]?.content }
                 ?: client().query(TdApi.GetMessage(chatId, messageId)).content
-            val text = old.edited(caption ?: old.editableText()?.text.orEmpty())
+            val text = caption?.replacing(old.editableText()) ?: old.editableText() ?: StyledText("").formatted()
             val content = when (item.kind) {
-                AlbumItemKind.Photo -> photoContent(item.path, item.width, item.height, "").also {
+                AlbumItemKind.Photo -> photoContent(item.path, item.width, item.height, StyledText("")).also {
                     it.caption = text
                     it.showCaptionAboveMedia = old.captionAbove()
                     it.hasSpoiler = (old as? TdApi.MessagePhoto)?.hasSpoiler == true
                 }
-                AlbumItemKind.Video -> videoContent(item.path, item.width, item.height, item.duration, "").also {
+                AlbumItemKind.Video -> videoContent(item.path, item.width, item.height, item.duration, StyledText("")).also {
                     it.caption = text
                     it.showCaptionAboveMedia = old.captionAbove()
                     it.hasSpoiler = (old as? TdApi.MessageVideo)?.hasSpoiler == true
@@ -825,10 +852,6 @@ class Conversation internal constructor(
             }
         }
     }
-
-    // Il testo nuovo con la formattazione rimasta sulle parole che non cambiano.
-    private fun TdApi.MessageContent?.edited(text: String) =
-        TdApi.FormattedText(text, this?.editableText()?.let { keptEntities(it, text) } ?: emptyArray())
 
     private fun TdApi.MessageContent?.captionAbove() = when (this) {
         is TdApi.MessagePhoto -> showCaptionAboveMedia
@@ -872,10 +895,20 @@ class Conversation internal constructor(
             canGetViewers = p.canGetViewers,
             canForward = p.canBeForwarded,
             canPin = p.canBePinned,
-        )
+            canCopy = p.canBeSaved,
+        ).let {
+            if (secret) it.copy(canEdit = false, canGetReadDate = false, canGetViewers = false, canForward = false, canPin = false, canCopy = false) else it
+        }
     }
 
-    suspend fun canSave(messageId: Long): Boolean = client().canSave(chatId, messageId)
+    // Un articolo lungo arriva in chat solo con l'inizio: qui si chiede tutto.
+    suspend fun fullArticle(messageId: Long): Article {
+        val rich = client().query(TdApi.GetFullRichMessage(chatId, messageId))
+        fileStore.put(*rich.files().toTypedArray())
+        return rich.toArticle()
+    }
+
+    suspend fun canSave(messageId: Long): Boolean = !secret && client().canSave(chatId, messageId)
 
     // Le emoji con cui si può reagire a un messaggio, nell'ordine di Telegram.
     suspend fun availableReactions(messageId: Long): List<String> {
@@ -921,6 +954,8 @@ class Conversation internal constructor(
             when (val type = r.type) {
                 is TdApi.ReactionTypeEmoji -> ReactionItem(type.emoji, r.totalCount, r.isChosen)
                 is TdApi.ReactionTypePaid -> ReactionItem("⭐", r.totalCount, r.isChosen, canToggle = false)
+                is TdApi.ReactionTypeCustomEmoji ->
+                    ReactionItem("◆", r.totalCount, r.isChosen, canToggle = false, customId = type.customEmojiId)
                 else -> ReactionItem("◆", r.totalCount, r.isChosen, canToggle = false)
             }
         }
@@ -1036,9 +1071,12 @@ class Conversation internal constructor(
             }
             // È cambiato chi può scrivere: la barra compare o sparisce. Lo stato aggiornato ce l'ha già ChatStore.
             is TdApi.UpdateChatPermissions -> if (update.chatId != chatId) return
+            is TdApi.UpdateChatHasProtectedContent -> if (update.chatId != chatId) return
             is TdApi.UpdateSupergroup -> {
                 if ((store.chat(chatId)?.type as? TdApi.ChatTypeSupergroup)?.supergroupId != update.supergroup.id) return
             }
+            // L'altra persona si è collegata, o ha chiuso la chat. Vale anche per la chat normale, che dice se ce n'è una segreta.
+            is TdApi.UpdateSecretChat -> if (update.secretChat.userId != privateUserId) return
             is TdApi.UpdateBasicGroup -> {
                 if ((store.chat(chatId)?.type as? TdApi.ChatTypeBasicGroup)?.basicGroupId != update.basicGroup.id) return
             }
@@ -1116,6 +1154,10 @@ class Conversation internal constructor(
             typing = typing.map { (key, action) ->
                 Typing(if (kind == ChatKind.Private) null else store.userName(key) ?: store.chat(key)?.title, action.toTyping())
             },
+            protectedContent = secret || chat?.hasProtectedContent == true,
+            secret = store.secretState(chatId),
+            canStartSecret = !secret && kind == ChatKind.Private && store.isPerson(privateUserId),
+            secretChatId = if (secret || privateUserId == 0L) null else store.secretChatWith(privateUserId),
             canSend = (chat?.let(store::canPost) ?: true) && topic?.info?.isClosed != true,
             bot = if (topic == null) botState(chat?.lastMessage) else null,
             keyboard = keyboard,
@@ -1176,8 +1218,10 @@ class Conversation internal constructor(
             secret = content.secretMedia(selfDestructType, secretEnds[id] ?: 0),
             videoNote = content.videoNote(),
             listenOnce = listenOnce(),
+            timer = if (secret) (selfDestructType as? TdApi.MessageSelfDestructTypeTimer)?.selfDestructTime ?: 0 else 0,
             links = content.formattedText()?.links().orEmpty(),
             styles = content.formattedText()?.styles().orEmpty(),
+            article = (content as? TdApi.MessageRichMessage)?.message?.toArticle(),
             preview = (content as? TdApi.MessageText)?.linkPreview?.let { p ->
                 LinkPreviewInfo(p.url, p.siteName, p.title, p.description.text, p.photo()?.toMedia())
             },
@@ -1246,7 +1290,12 @@ class Conversation internal constructor(
 // Il testo con le sue parti speciali: per i messaggi è il testo, per i file la didascalia.
 // Quello che si può riscrivere di un messaggio: il testo o la didascalia, anche di un audio.
 private fun TdApi.MessageContent.editableText(): TdApi.FormattedText? =
-    if (this is TdApi.MessageAudio) caption else formattedText()
+    when (this) {
+        is TdApi.MessageAudio -> caption
+        // Gli articoli si leggono soltanto.
+        is TdApi.MessageRichMessage -> null
+        else -> formattedText()
+    }
 
 internal fun TdApi.MessageContent.formattedText(): TdApi.FormattedText? = when (this) {
     is TdApi.MessageText -> text
@@ -1255,6 +1304,7 @@ internal fun TdApi.MessageContent.formattedText(): TdApi.FormattedText? = when (
     is TdApi.MessageDocument -> caption
     is TdApi.MessageAnimation -> caption
     is TdApi.MessageVoiceNote -> caption
+    is TdApi.MessageRichMessage -> message.plainText()
     else -> null
 }
 
@@ -1265,7 +1315,14 @@ internal fun TdApi.FormattedText.links(): List<TextLink> = entities.mapNotNull {
     val part = text.substring(start, end)
     when (val type = entity.type) {
         is TdApi.TextEntityTypeUrl -> TextLink(start, end, LinkKind.Url, part)
-        is TdApi.TextEntityTypeTextUrl -> TextLink(start, end, LinkKind.Url, type.url)
+        is TdApi.TextEntityTypeTextUrl -> {
+            val url = type.url.orEmpty()
+            when {
+                url.startsWith("mailto:", true) -> TextLink(start, end, LinkKind.Email, url.substring(7))
+                url.startsWith("tel:", true) -> TextLink(start, end, LinkKind.Phone, url.substring(4))
+                else -> TextLink(start, end, LinkKind.Url, type.url)
+            }
+        }
         is TdApi.TextEntityTypeMention -> TextLink(start, end, LinkKind.Mention, part)
         is TdApi.TextEntityTypeMentionName -> TextLink(start, end, LinkKind.Mention, part, type.userId)
         is TdApi.TextEntityTypeHashtag -> TextLink(start, end, LinkKind.Hashtag, part)
@@ -1279,7 +1336,9 @@ internal fun TdApi.FormattedText.styles(): List<TextStyleSpan> = entities.mapNot
     val start = entity.offset
     val end = entity.offset + entity.length
     if (start < 0 || end > text.length || start >= end) return@mapNotNull null
-    val kind = when (entity.type) {
+    val type = entity.type
+    if (type is TdApi.TextEntityTypeCustomEmoji) return@mapNotNull TextStyleSpan(start, end, StyleKind.CustomEmoji, type.customEmojiId)
+    val kind = when (type) {
         is TdApi.TextEntityTypeBold -> StyleKind.Bold
         is TdApi.TextEntityTypeItalic -> StyleKind.Italic
         is TdApi.TextEntityTypeUnderline -> StyleKind.Underline

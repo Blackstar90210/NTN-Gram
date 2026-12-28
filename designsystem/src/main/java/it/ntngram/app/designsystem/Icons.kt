@@ -165,6 +165,8 @@ fun LockIcon(color: Color = NtnTheme.colors.text, modifier: Modifier = Modifier)
             size = androidx.compose.ui.geometry.Size(8f * s, 8f * s),
             style = stroke,
         )
+        // L'anello arriva fino al corpo: staccato sembrerebbe aperto.
+        listOf(8f, 16f).forEach { x -> drawLine(color, Offset(x * s, 8f * s), Offset(x * s, 11f * s), 1.8f * s) }
     }
 }
 

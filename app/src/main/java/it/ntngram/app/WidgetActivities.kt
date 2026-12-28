@@ -64,12 +64,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 // Il tema dell'app (o del telefono) per le finestre dei widget.
 @Composable
-private fun WidgetTheme(app: NtnGramApp, content: @Composable () -> Unit) {
+private fun WidgetTheme(app: NtnGramApp, slot: AccountSlot, content: @Composable () -> Unit) {
     val dark = appInDarkTheme(app)
     NtnTheme(dark = dark) {
         CompositionLocalProvider(
-            LocalFiles provides app.telegram.files.collectAsState(),
-            LocalDownload provides app.telegram::download,
+            LocalFiles provides slot.telegram.files.collectAsState(),
+            LocalDownload provides slot.telegram::download,
             LocalShowPhotos provides app.avatars.photos.collectAsState().value,
             content = content,
         )
@@ -103,10 +103,14 @@ class WidgetConfigActivity : ComponentActivity() {
             setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
             finish()
         }
+        // Un widget nuovo è dell'account in uso; riaprendo le scelte resta del suo.
+        val chosen = if (WidgetStore.isSet(this, widgetId)) app.accounts.byNumber(WidgetStore.account(this, widgetId)) else null
+        val slot = chosen ?: app.accounts.active.value
+        WidgetStore.setAccount(this, widgetId, slot.number)
         setContent {
-            WidgetTheme(app) {
-                if (favorites) FavoritesConfig(app, widgetId, onDone = done, onCancel = this::finish)
-                else WriteConfig(app, widgetId, onDone = done, onCancel = this::finish)
+            WidgetTheme(app, slot) {
+                if (favorites) FavoritesConfig(app, slot, widgetId, onDone = done, onCancel = this::finish)
+                else WriteConfig(app, slot, widgetId, onDone = done, onCancel = this::finish)
             }
         }
     }
@@ -163,11 +167,12 @@ private fun ThemeChoiceRow(widgetId: Int, app: NtnGramApp) {
 }
 
 @Composable
-private fun FavoritesConfig(app: NtnGramApp, widgetId: Int, onDone: () -> Unit, onCancel: () -> Unit) {
+private fun FavoritesConfig(app: NtnGramApp, slot: AccountSlot, widgetId: Int, onDone: () -> Unit, onCancel: () -> Unit) {
     val colors = NtnTheme.colors
-    val main by app.telegram.chats.collectAsState()
-    val archived by app.telegram.archivedChats.collectAsState()
-    val chats = main + archived
+    val main by slot.telegram.chats.collectAsState()
+    val archived by slot.telegram.archivedChats.collectAsState()
+    // Le chat segrete non stanno nella Home.
+    val chats = (main + archived).filter { it.secret == null }
     var chosen by remember { mutableStateOf(WidgetStore.favorites(app, widgetId)) }
     // Chi sceglie vede il widget già come sarà: le scelte si salvano a ogni tocco.
     fun toggle(id: Long) {
@@ -220,11 +225,11 @@ private fun FavoritesConfig(app: NtnGramApp, widgetId: Int, onDone: () -> Unit, 
 }
 
 @Composable
-private fun WriteConfig(app: NtnGramApp, widgetId: Int, onDone: () -> Unit, onCancel: () -> Unit) {
+private fun WriteConfig(app: NtnGramApp, slot: AccountSlot, widgetId: Int, onDone: () -> Unit, onCancel: () -> Unit) {
     val colors = NtnTheme.colors
-    val main by app.telegram.chats.collectAsState()
-    val archived by app.telegram.archivedChats.collectAsState()
-    val chats = (main + archived).filter { it.kind != ChatKind.Saved && !it.isForum }
+    val main by slot.telegram.chats.collectAsState()
+    val archived by slot.telegram.archivedChats.collectAsState()
+    val chats = (main + archived).filter { it.kind != ChatKind.Saved && !it.isForum && it.secret == null }
     var target by remember { mutableStateOf(WidgetStore.target(app, widgetId)) }
     var picking by remember { mutableStateOf(false) }
     fun choose(id: Long, name: String) {
@@ -301,16 +306,17 @@ class QuickWriteActivity : ComponentActivity() {
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val app = application as NtnGramApp
         val (chatId, name) = WidgetStore.target(app, widgetId)
+        val slot = app.accounts.byNumber(WidgetStore.account(app, widgetId)) ?: app.accounts.first
         setContent {
-            WidgetTheme(app) {
-                QuickWrite(app, chatId, name, onClose = this::finish)
+            WidgetTheme(app, slot) {
+                QuickWrite(app, slot, chatId, name, onClose = this::finish)
             }
         }
     }
 }
 
 @Composable
-private fun QuickWrite(app: NtnGramApp, chatId: Long, name: String, onClose: () -> Unit) {
+private fun QuickWrite(app: NtnGramApp, slot: AccountSlot, chatId: Long, name: String, onClose: () -> Unit) {
     val colors = NtnTheme.colors
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
@@ -369,7 +375,7 @@ private fun QuickWrite(app: NtnGramApp, chatId: Long, name: String, onClose: () 
                         .clickable(enabled = text.isNotBlank() && !sending, role = Role.Button) {
                             sending = true
                             scope.launch {
-                                val ok = send(app, chatId, text.trim())
+                                val ok = send(app, slot, chatId, text.trim())
                                 if (ok) {
                                     onClose()
                                 } else {
@@ -389,14 +395,14 @@ private fun QuickWrite(app: NtnGramApp, chatId: Long, name: String, onClose: () 
 
 // Aspetta che l'accesso sia pronto (l'app può essere appena partita) e invia; la rete resta accesa
 // ancora un po' perché il messaggio parta davvero.
-private suspend fun send(app: NtnGramApp, chatId: Long, text: String): Boolean {
-    app.network.acquire("scrivi veloce")
+private suspend fun send(app: NtnGramApp, slot: AccountSlot, chatId: Long, text: String): Boolean {
+    app.network.acquire("scrivi veloce", slot)
     try {
-        val ready = withTimeoutOrNull(20_000) { app.telegram.status.first { it.authorization == Authorization.Ready } }
+        val ready = withTimeoutOrNull(20_000) { slot.telegram.status.first { it.authorization == Authorization.Ready } }
         if (ready == null) return false
-        val target = if (chatId != 0L) chatId else app.telegram.savedChatId()
-        return runCatching { app.telegram.saveNote(target, text) }.isSuccess
+        val target = if (chatId != 0L) chatId else slot.telegram.savedChatId()
+        return runCatching { slot.telegram.saveNote(target, text) }.isSuccess
     } finally {
-        app.network.release(10_000L, tr(R.string.scrivi_veloce_finito))
+        app.network.release(10_000L, tr(R.string.scrivi_veloce_finito), slot)
     }
 }

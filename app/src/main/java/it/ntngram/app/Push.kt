@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import it.ntngram.app.tdlib.pushReceiver
 import android.os.PowerManager
 import android.os.SystemClock
 import com.google.firebase.FirebaseApp
@@ -40,7 +41,7 @@ object Push {
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { token ->
                     Diag.log("Push: token ottenuto")
-                    app.telegram.registerPush(token)
+                    app.accounts.registerPush(token)
                 }
                 .addOnFailureListener { Diag.log("Push: token non ottenuto (${it.javaClass.simpleName})") }
         } catch (e: Exception) {
@@ -53,7 +54,7 @@ class PushService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         Diag.log("Push: nuovo token")
-        (application as NtnGramApp).telegram.registerPush(token)
+        (application as NtnGramApp).accounts.registerPush(token)
     }
 
     // Android dà una ventina di secondi a questo metodo: finché non ritorna il processo resta
@@ -67,23 +68,28 @@ class PushService : FirebaseMessagingService() {
         val lock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ntngram:push")
         lock.acquire(WAIT_MS + 5_000)
+        val payload = JSONObject()
+        message.data.forEach { (key, value) -> payload.put(key, value) }
+        payload.put("google.sent_time", message.sentTime)
+        val text = payload.toString()
+        // Con più account Telegram dice a quale è destinato; gli altri non si svegliano.
+        val here = app.accounts.shown.value
+        val signedIn = here.filter { it.userId != 0L }.ifEmpty { here }
+        val slots = if (signedIn.size > 1) pushTargets(signedIn, pushReceiver(text)) { it.pushReceiver } else signedIn
         // La rete si accende per elaborare il push e si spegne subito dopo.
-        app.network.acquire("push in arrivo")
+        slots.forEach { app.network.acquire("push in arrivo", it) }
         try {
             app.notificationHost.start()
-            val payload = JSONObject()
-            message.data.forEach { (key, value) -> payload.put(key, value) }
-            payload.put("google.sent_time", message.sentTime)
-            val done = CountDownLatch(1)
-            app.telegram.processPush(payload.toString(), delay) { done.countDown() }
+            val done = CountDownLatch(slots.size)
+            slots.forEach { slot -> slot.telegram.processPush(text, delay) { done.countDown() } }
             val finished = done.await(WAIT_MS, TimeUnit.MILLISECONDS)
             // Le notifiche passano da un flusso: un attimo perché escano prima di tornare.
             // Chi usa la Glyph Matrix aspetta un po' di più: il suo collegamento parte con il processo.
-            if (finished) Thread.sleep(if (app.glyph.chats.value.isNotEmpty() && !app.saver.on.value) 4_000 else 1_500)
+            if (finished) Thread.sleep(if (slots.any { it.glyphChats.ids.value.isNotEmpty() } && !app.saver.on.value) 4_000 else 1_500)
             Diag.log("Push: gestito in ${SystemClock.elapsedRealtime() - started} ms (finito: $finished)")
         } finally {
             Usage.push(delay, SystemClock.elapsedRealtime() - started)
-            app.network.release(NetworkGate.PUSH_GRACE_MS, tr(R.string.push_gestito))
+            slots.forEach { app.network.release(NetworkGate.PUSH_GRACE_MS, tr(R.string.push_gestito), it) }
             if (lock.isHeld) lock.release()
         }
     }

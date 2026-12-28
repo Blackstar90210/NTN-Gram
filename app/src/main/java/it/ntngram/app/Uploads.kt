@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import it.ntngram.app.tdlib.StyledText
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -100,7 +101,7 @@ suspend fun sendFiles(
     context: Context,
     conversation: Conversation,
     items: List<OutgoingFile>,
-    caption: String,
+    caption: StyledText,
     asAlbum: Boolean,
     original: Boolean,
     replyId: Long? = null,
@@ -133,7 +134,7 @@ suspend fun sendFiles(
         }
     }
     if (prepared.isEmpty()) return read
-    val note = caption.trim()
+    val note = caption.trimmed()
     val allDocuments = prepared.all { it.kind == UploadKind.Document }
     val groupable = allDocuments || prepared.none { it.kind == UploadKind.Document }
     if (timer == SEND_NORMAL && asAlbum && prepared.size >= 2 && groupable) {
@@ -145,7 +146,7 @@ suspend fun sendFiles(
         )
     } else {
         prepared.forEachIndexed { i, p ->
-            val own = if (i == prepared.lastIndex) note else ""
+            val own = if (i == prepared.lastIndex) note else StyledText("")
             val reply = if (i == 0) replyId else null
             when (p.kind) {
                 UploadKind.Photo -> conversation.sendPhoto(p.path, p.width, p.height, own, reply, timer)
@@ -159,7 +160,7 @@ suspend fun sendFiles(
 
 // Sostituisce la foto o il video di un messaggio già inviato; caption null lascia la sua didascalia.
 // Restituisce falso se il file non si è potuto leggere. Si chiama dentro Transfers.send.
-suspend fun replaceMedia(context: Context, conversation: Conversation, messageId: Long, uri: Uri, caption: String?): Boolean {
+suspend fun replaceMedia(context: Context, conversation: Conversation, messageId: Long, uri: Uri, caption: StyledText?): Boolean {
     val transfers = (context.applicationContext as NtnGramApp).transfers
     val prepared = withContext(Dispatchers.IO) {
         runCatching {

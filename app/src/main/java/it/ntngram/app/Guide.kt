@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -66,6 +68,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -94,21 +97,27 @@ import it.ntngram.app.designsystem.SwitchRow
 // si parla in evidenza, oppure un disegno di esempio: la guida non apre chat e non cambia impostazioni.
 
 // Cosa si mette in evidenza.
-internal enum class GuideSpot { Unread, Saved, Transcribe, Saver, Record, Pinned, Managed, Feedback }
+internal enum class GuideSpot { Unread, Account, Secret, Saved, Transcribe, Saver, Record, Format, Article, Pinned, Select, Emoji, Managed, Feedback }
 
 // I pulsanti in basso: la scheda della guida gli sta sopra.
-private val LowSpots = setOf(GuideSpot.Saved, GuideSpot.Managed, GuideSpot.Record)
+private val LowSpots = setOf(GuideSpot.Account, GuideSpot.Saved, GuideSpot.Managed, GuideSpot.Record, GuideSpot.Format, GuideSpot.Select)
 
 // Le righe larghe: l'evidenza ha gli angoli del riquadro invece di essere tonda.
-private val WideSpots = setOf(GuideSpot.Saver, GuideSpot.Pinned, GuideSpot.Feedback)
+private val WideSpots = setOf(GuideSpot.Saver, GuideSpot.Secret, GuideSpot.Pinned, GuideSpot.Feedback, GuideSpot.Select)
 
-internal enum class GuideScene { Chats, Voice, Record, Pinned, Settings, HomeScreen, Glyph, About }
+internal enum class GuideScene { Chats, Secret, Voice, Record, Format, Article, Pinned, Select, Emoji, Settings, HomeScreen, Glyph, About }
 
 internal enum class GuideStep(val scene: GuideScene, val spot: GuideSpot?, @StringRes val title: Int, @StringRes val text: Int) {
     Unread(GuideScene.Chats, GuideSpot.Unread, R.string.guida_leggere_titolo, R.string.guida_leggere_testo),
+    Accounts(GuideScene.Chats, GuideSpot.Account, R.string.guida_account_titolo, R.string.guida_account_testo),
+    Secret(GuideScene.Secret, GuideSpot.Secret, R.string.guida_segreta_titolo, R.string.guida_segreta_testo),
     Voice(GuideScene.Voice, GuideSpot.Transcribe, R.string.guida_vocali_titolo, R.string.guida_vocali_testo),
     Record(GuideScene.Record, GuideSpot.Record, R.string.guida_registra_titolo, R.string.guida_registra_testo),
+    Format(GuideScene.Format, GuideSpot.Format, R.string.guida_formato_titolo, R.string.guida_formato_testo),
+    Article(GuideScene.Article, GuideSpot.Article, R.string.guida_articoli_titolo, R.string.guida_articoli_testo),
     Pinned(GuideScene.Pinned, GuideSpot.Pinned, R.string.guida_fissati_titolo, R.string.guida_fissati_testo),
+    Select(GuideScene.Select, GuideSpot.Select, R.string.guida_selezione_titolo, R.string.guida_selezione_testo),
+    Emoji(GuideScene.Emoji, GuideSpot.Emoji, R.string.guida_emoji_titolo, R.string.guida_emoji_testo),
     Saved(GuideScene.Chats, GuideSpot.Saved, R.string.guida_appunti_titolo, R.string.guida_appunti_testo),
     Managed(GuideScene.Chats, GuideSpot.Managed, R.string.guida_gestiti_titolo, R.string.guida_gestiti_testo),
     Saver(GuideScene.Settings, GuideSpot.Saver, R.string.risparmio_batteria, R.string.guida_batteria_testo),
@@ -161,9 +170,14 @@ internal fun Guide(
         Crossfade(current.scene, Modifier.clearAndSetSemantics {}, tween(200), label = "guida") { scene ->
             when (scene) {
                 GuideScene.Chats -> Unit
+                GuideScene.Secret -> SecretScene()
                 GuideScene.Voice -> VoiceScene()
                 GuideScene.Record -> RecordScene()
+                GuideScene.Format -> FormatScene()
+                GuideScene.Article -> ArticleScene()
                 GuideScene.Pinned -> PinnedScene()
+                GuideScene.Select -> SelectScene()
+                GuideScene.Emoji -> EmojiScene()
                 GuideScene.Settings -> SettingsScene()
                 GuideScene.HomeScreen -> HomeScreenScene()
                 GuideScene.Glyph -> GlyphScene()
@@ -294,7 +308,7 @@ private fun GuidePanel(
 }
 
 @Composable
-private fun CheckBox(checked: Boolean) {
+internal fun CheckBox(checked: Boolean) {
     val colors = NtnTheme.colors
     val shape = RoundedCornerShape(6.dp)
     val mark = colors.onInverse
@@ -342,8 +356,36 @@ private fun ChatHeader() {
         BackIcon()
         Spacer(Modifier.width(14.dp))
         Column {
-            NtnText(FRIEND, type.body.copy(fontSize = 18.sp))
+            NtnText(FRIEND, type.title.copy(fontSize = 18.sp, lineHeight = 24.sp))
             NtnText(tr(R.string.online), type.bodySmall, color = NtnTheme.colors.textSecondary)
+        }
+    }
+}
+
+// La scheda di una persona, con la riga "Chat segreta".
+@Composable
+private fun SecretScene() {
+    val colors = NtnTheme.colors
+    val type = NtnTheme.type
+    Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().padding(16.dp)) {
+        Spacer(Modifier.height(16.dp))
+        NtnText(FRIEND, type.title, Modifier.padding(start = 16.dp))
+        NtnText(tr(R.string.online), type.bodySmall, Modifier.padding(start = 16.dp), color = colors.textSecondary)
+        SectionLabel(tr(R.string.impostazioni))
+        LinkRows(listOf(R.string.notifiche, R.string.messaggi_a_tempo).map { LinkRow(tr(it)) {} }, after = 1)
+        Spacer(Modifier.height(2.dp))
+        Row(
+            Modifier
+                .guideSpot(GuideSpot.Secret)
+                .fillMaxWidth()
+                .background(colors.surface, RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                NtnText(tr(R.string.chat_segreta), type.body)
+                NtnText(tr(R.string.segreta_solo_voi), type.bodySmall, color = colors.textSecondary)
+            }
         }
     }
 }
@@ -372,6 +414,61 @@ private fun RecordScene() {
             ) {
                 MicIcon(colors.onInverse)
             }
+        }
+    }
+}
+
+// La barra di una chat con una frase selezionata e la voce "Formato" sopra.
+@Composable
+private fun FormatScene() {
+    val colors = NtnTheme.colors
+    val type = NtnTheme.type
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(16.dp)) {
+        ChatHeader()
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier.background(colors.menu, CircleShape).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NtnText(tr(R.string.copia), type.body, Modifier.padding(horizontal = 16.dp), maxLines = 1)
+            Box(Modifier.guideSpot(GuideSpot.Format).heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                NtnText(tr(R.string.formato), type.body, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier.fillMaxWidth().height(56.dp).background(colors.raised, CircleShape).padding(horizontal = 18.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            NtnText(
+                tr(R.string.guida_vocale_esempio),
+                type.body.copy(fontWeight = FontWeight.Bold),
+                Modifier.background(Color(0x664285F4)),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+// Una chat con la scheda di un articolo.
+@Composable
+private fun ArticleScene() {
+    val colors = NtnTheme.colors
+    val type = NtnTheme.type
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(16.dp)) {
+        ChatHeader()
+        Spacer(Modifier.height(24.dp))
+        Column(
+            Modifier.widthIn(max = 320.dp).fillMaxWidth().background(colors.surface, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            NtnText(tr(R.string.guida_articolo_esempio), type.title.copy(fontSize = 22.sp, lineHeight = 27.sp), maxLines = 2)
+            Spacer(Modifier.height(4.dp))
+            NtnText(tr(R.string.guida_articolo_esempio_testo), type.body, color = colors.textSecondary, maxLines = 3)
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier.guideSpot(GuideSpot.Article).fillMaxWidth().heightIn(min = 48.dp).background(colors.raised, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { NtnText(tr(R.string.leggi_articolo), type.body, maxLines = 1) }
         }
     }
 }
@@ -409,6 +506,58 @@ private fun PinnedScene() {
     }
 }
 
+// Due messaggi scelti, con il conto in alto e le azioni in basso.
+@Composable
+private fun SelectScene() {
+    val colors = NtnTheme.colors
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(16.dp)) {
+        MessageSelectionHeader(2, onClose = {})
+        Spacer(Modifier.height(16.dp))
+        listOf(tr(R.string.guida_fissato_esempio), tr(R.string.guida_vocale_esempio)).forEach {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CheckBox(true)
+                Spacer(Modifier.width(12.dp))
+                TextBubble(it)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.align(Alignment.CenterHorizontally).guideSpot(GuideSpot.Select)) {
+            Row(Modifier.background(colors.surface, RoundedCornerShape(28.dp)).padding(horizontal = 8.dp, vertical = 16.dp)) {
+                listOf(R.string.inoltra to colors.text, R.string.copia to colors.text, R.string.elimina to colors.danger).forEach { (label, color) ->
+                    NtnText(tr(label), NtnTheme.type.body, Modifier.padding(horizontal = 14.dp), color = color)
+                }
+            }
+        }
+    }
+}
+
+// Un messaggio con le sue reazioni.
+@Composable
+private fun EmojiScene() {
+    val colors = NtnTheme.colors
+    val type = NtnTheme.type
+    Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().padding(16.dp)) {
+        ChatHeader()
+        Spacer(Modifier.height(24.dp))
+        Column(Modifier.widthIn(max = 300.dp).background(colors.surface, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 11.dp)) {
+            NtnText(tr(R.string.guida_vocale_esempio) + " \uD83C\uDF70", type.body)
+            Row(Modifier.padding(top = 10.dp).guideSpot(GuideSpot.Emoji), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("\uD83D\uDE0D" to "3", "\uD83D\uDD25" to "2", "\uD83C\uDF89" to "1").forEach { (emoji, count) ->
+                    Row(
+                        Modifier.background(colors.quote, RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        NtnText(emoji, type.bodySmall.copy(fontSize = 14.sp))
+                        NtnText(count, type.bodySmall.copy(fontSize = 12.sp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun TextBubble(text: String) {
     NtnText(
@@ -426,7 +575,7 @@ private fun TextBubble(text: String) {
 private fun AboutScene() {
     Column(Modifier.fillMaxSize().background(NtnTheme.colors.background).statusBarsPadding().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(32.dp))
-        NtnText(tr(R.string.informazioni_su_ntn_gram), NtnTheme.type.title, Modifier.padding(start = 16.dp))
+        NtnText(tr(R.string.informazioni), NtnTheme.type.title, Modifier.padding(start = 16.dp))
         SectionLabel(tr(R.string.scheda))
         LinkRows(listOf(R.string.l_app, R.string.privacy, R.string.licenze).map { LinkRow(tr(it)) {} }, after = 1)
         Spacer(Modifier.height(2.dp))
@@ -530,8 +679,9 @@ private fun HomeScreenScene() {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.size(60.dp).background(ink, CircleShape), contentAlignment = Alignment.Center) {
-            NtnText("N", type.number.copy(fontSize = 30.sp, lineHeight = 30.sp), color = Color.White)
+        Box(Modifier.size(60.dp).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) {
+            // Dell'icona si vedono i 72 punti centrali su 108: il resto lo taglia il cerchio.
+            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.requiredSize(90.dp))
         }
     }
 }

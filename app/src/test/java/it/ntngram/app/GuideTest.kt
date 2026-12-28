@@ -7,17 +7,17 @@ import org.junit.Test
 
 class GuideTest {
     @Test
-    fun `dieci passi con la matrice, compresa la Glyph`() {
+    fun `sedici passi con la matrice, compresa la Glyph`() {
         val steps = guideSteps(glyphMatrix = true)
-        assertEquals(10, steps.size)
+        assertEquals(16, steps.size)
         assertTrue(GuideStep.Glyph in steps)
         assertEquals(GuideStep.Feedback, steps.last())
     }
 
     @Test
-    fun `nove passi sugli altri telefoni, senza la Glyph`() {
+    fun `quindici passi sugli altri telefoni, senza la Glyph`() {
         val steps = guideSteps(glyphMatrix = false)
-        assertEquals(9, steps.size)
+        assertEquals(15, steps.size)
         assertFalse(GuideStep.Glyph in steps)
         assertEquals(GuideStep.Unread, steps.first())
     }

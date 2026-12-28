@@ -43,6 +43,8 @@ data class ChatNotifications(
     val alert: Boolean,
     // La foto della chat o del gruppo.
     val chatPhoto: AvatarPhoto? = null,
+    // Chat segreta: titolo generico, niente testo e niente "Rispondi".
+    val secret: Boolean = false,
 )
 
 // Tiene le notifiche attive allineate a TDLib, che decide da sola quali
@@ -73,7 +75,7 @@ internal class NotificationStore(private val chats: ChatStore, private val clien
             is TdApi.UpdateActiveNotifications -> {
                 groups.clear()
                 update.groups.forEach { group ->
-                    put(group.id, group.chatId, group.notifications.mapNotNull { it.toMessage() }, alert = false)
+                    put(group.id, group.chatId, group.notifications.mapNotNull { it.toMessage(group.chatId) }, alert = false)
                 }
             }
             is TdApi.UpdateNotificationGroup -> {
@@ -84,7 +86,7 @@ internal class NotificationStore(private val chats: ChatStore, private val clien
                 )
                 val removed = update.removedNotificationIds.toSet()
                 val kept = groups[update.notificationGroupId]?.messages.orEmpty().filter { it.id !in removed }
-                val added = update.addedNotifications.mapNotNull { it.toMessage() }
+                val added = update.addedNotifications.mapNotNull { it.toMessage(update.chatId) }
                 put(
                     update.notificationGroupId,
                     update.chatId,
@@ -103,7 +105,7 @@ internal class NotificationStore(private val chats: ChatStore, private val clien
             }
             is TdApi.UpdateNotification -> {
                 val group = groups[update.notificationGroupId] ?: return true
-                val edited = update.notification.toMessage() ?: return true
+                val edited = update.notification.toMessage(group.chatId) ?: return true
                 groups[group.groupId] = group.copy(
                     messages = group.messages.map { if (it.id == edited.id) edited else it },
                     alert = false,
@@ -210,6 +212,11 @@ internal class NotificationStore(private val chats: ChatStore, private val clien
             groups.remove(groupId)
             return
         }
+        // Di una chat segreta la notifica non dice né con chi né cosa.
+        if (chats.isSecret(chatId)) {
+            groups[groupId] = ChatNotifications(groupId, chatId, TdLabels.secretChat, false, messages, alert, secret = true)
+            return
+        }
         val chat = chats.summary(chatId)
         groups[groupId] = ChatNotifications(
             groupId = groupId,
@@ -222,8 +229,21 @@ internal class NotificationStore(private val chats: ChatStore, private val clien
         )
     }
 
-    // Solo i messaggi: chiamate e chat segrete non sono ancora nel client.
-    private fun TdApi.Notification.toMessage(): NotificationMessage? {
+    // Solo i messaggi: le chiamate non sono ancora nel client.
+    private fun TdApi.Notification.toMessage(chatId: Long): NotificationMessage? {
+        if (chats.isSecret(chatId)) {
+            val message = (type as? TdApi.NotificationTypeNewMessage)?.message
+            return NotificationMessage(
+                id = id,
+                date = date,
+                senderId = 1L,
+                senderName = TdLabels.secretChat,
+                kind = ContentKind.Text,
+                text = "",
+                showPreview = false,
+                messageId = message?.id ?: 0L,
+            )
+        }
         val type = type as? TdApi.NotificationTypeNewMessage ?: return null
         val message = type.message
         val (kind, text) = chats.describeMessage(message, sayWho = false)

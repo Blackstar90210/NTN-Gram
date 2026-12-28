@@ -1,5 +1,9 @@
 package it.ntngram.app
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -43,6 +47,7 @@ internal const val CHANNEL_MESSAGES = "messaggi"
 private const val MESSAGE_TAG = "chat"
 private const val SUMMARY_TAG = "riepilogo"
 private const val GROUP_KEY = "messaggi-ntngram"
+const val EXTRA_ACCOUNT = "account"
 private const val EXTRA_GROUP_IDS = "gruppi"
 private const val EXTRA_MAX_IDS = "ultime"
 private const val EXTRA_GROUP_ID = "gruppo"
@@ -67,20 +72,26 @@ fun createMessageChannels(context: Context) {
 }
 
 // Apre l'app sulla chat indicata (notifiche e scorciatoie).
-fun openChatIntent(context: Context, chatId: Long, topicId: Int = 0, messageId: Long = 0L): Intent =
+// account: il numero dell'account della chat.
+fun openChatIntent(context: Context, chatId: Long, topicId: Int = 0, messageId: Long = 0L, account: Int = 0): Intent =
     Intent(context, MainActivity::class.java)
         .putExtra(EXTRA_CHAT_ID, chatId)
         .putExtra(EXTRA_TOPIC_ID, topicId)
         .putExtra(EXTRA_FOCUS_MESSAGE, messageId)
+        .putExtra(EXTRA_ACCOUNT, account)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
 // Mostra le notifiche dei messaggi che TDLib prepara e accende la Glyph Matrix. Vive quanto il
 // processo dell'app, che Android risveglia a ogni push di Firebase (Push.kt).
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class NotificationHost(private val app: NtnGramApp) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var started = false
-    private lateinit var notifier: MessageNotifier
+    // Le notifiche di un account e chi le segue.
+    private class Follow(val notifier: MessageNotifier, val job: Job, var groups: Map<Int, ChatNotifications> = emptyMap())
+
+    private val follows = HashMap<AccountSlot, Follow>()
     // Aperta solo quando serve: chi non usa la Glyph Matrix non la tocca mai.
     private var glyphs: GlyphDisplay? = null
 
@@ -89,20 +100,49 @@ class NotificationHost(private val app: NtnGramApp) {
         if (started) return
         started = true
         createMessageChannels(app)
-        Diag.log("Glyph: telefono compatibile: $glyphMatrixSupported, chat scelte: ${app.glyph.chats.value.size}")
-        val telegram = app.telegram
+        Diag.log("Glyph: telefono compatibile: $glyphMatrixSupported, chat scelte: ${app.accounts.slots.value.sumOf { it.glyphChats.ids.value.size }}")
+        app.accounts.shown.value.forEach(::follow)
+        scope.launch { app.accounts.shown.collect { it.forEach(::follow) } }
+        scope.launch {
+            // Anche il nome dell'account accanto all'app: compare quando ce n'è più di uno.
+            combine(app.notificationsSetting.hideOnLock, accountNames()) { hide, names -> hide to names }
+                .distinctUntilChanged().drop(1).collect { all().forEach { it.notifier.redraw() } }
+        }
+        // Con "Silenzia" acceso il retro resta spento: niente iniziali nuove, e si toglie quella accesa.
+        scope.launch {
+            app.mute.until.collect { if (app.mute.isMuted()) glyphs?.clear() }
+        }
+        // Lo stesso con "Risparmio batteria".
+        scope.launch {
+            app.saver.on.collect { if (it) glyphs?.clear() }
+        }
+        // La matrice si apre appena una chat la usa, così è già pronta quando arriva il messaggio.
+        scope.launch {
+            combine(app.accounts.shown.flatMapLatest { slots -> combine(slots.map { it.glyphChats.ids }) { all -> all.any { it.isNotEmpty() } } }, app.saver.on) { chosen, saver -> chosen && !saver }
+                .collect { if (it) openGlyphs() }
+        }
+    }
+
+    @Synchronized
+    private fun all(): List<Follow> = follows.values.toList()
+
+    private fun accountNames() = app.accounts.shown.flatMapLatest { slots ->
+        combine(slots.map { it.telegram.status }) { all -> all.map { it.account?.fullName() } }
+    }
+
+    @Synchronized
+    private fun follow(slot: AccountSlot) {
+        if (slot in follows || slot.leaving) return
         // Un messaggio nuovo da una chat scelta nella sua scheda accende l'iniziale sul retro.
-        notifier = MessageNotifier(app) { group ->
-            val chosen = group.chatId in app.glyph.chats.value
+        val notifier = MessageNotifier(app, slot) { group ->
+            val chosen = group.chatId in slot.glyphChats.ids.value
             Diag.log("Glyph: messaggio dalla chat ${group.chatId}, scelta: $chosen, matrice aperta: ${glyphs != null}")
-            if (chosen && !app.mute.isMuted() && !app.saver.on.value) glyphs?.showInitial(group.chatId, group.chatTitle, app.glyph.seconds.value, glyphPhoto(group.chatPhoto))
+            if (chosen && !app.mute.isMuted() && !app.saver.on.value) glyphs?.showInitial(group.chatId, group.chatTitle, app.glyph.seconds.value, glyphPhoto(slot, group.chatPhoto))
         }
-        scope.launch {
-            app.notificationsSetting.hideOnLock.drop(1).collect { notifier.lockChanged() }
-        }
-        // Quando una foto di profilo finisce di scaricarsi, le notifiche in attesa si aggiornano con la foto.
-        scope.launch { telegram.files.collect { notifier.avatarsArrived() } }
-        scope.launch {
+        val telegram = slot.telegram
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            // Quando una foto di profilo finisce di scaricarsi, le notifiche in attesa si aggiornano con la foto.
+            launch { telegram.files.collect { notifier.avatarsArrived() } }
             // Con le notifiche spente nelle impostazioni non si mostra niente.
             combine(telegram.notifications, app.notificationsSetting.enabled) { groups, on ->
                 if (on) groups else emptyMap()
@@ -115,49 +155,49 @@ class NotificationHost(private val app: NtnGramApp) {
                     NotificationCheck.failed("notifica", e)
                 }
                 try {
-                    followNotifications(groups)
+                    followNotifications(slot, groups)
                 } catch (e: Exception) {
                     NotificationCheck.failed("Glyph", e)
                 }
             }
         }
-        // Con "Silenzia" acceso il retro resta spento: niente iniziali nuove, e si toglie quella accesa.
-        scope.launch {
-            app.mute.until.collect { if (app.mute.isMuted()) glyphs?.clear() }
-        }
-        // Lo stesso con "Risparmio batteria".
-        scope.launch {
-            app.saver.on.collect { if (it) glyphs?.clear() }
-        }
-        // La matrice si apre appena una chat la usa, così è già pronta quando arriva il messaggio.
-        scope.launch {
-            combine(app.glyph.chats, app.saver.on) { chats, saver -> chats.isNotEmpty() && !saver }
-                .collect { if (it) openGlyphs() }
-        }
+        follows[slot] = Follow(notifier, job)
+        job.start()
+    }
+
+    // "Esci" da un account: spariscono le sue notifiche e le sue scorciatoie.
+    @Synchronized
+    fun forget(slot: AccountSlot) {
+        val follow = follows.remove(slot) ?: return
+        follow.job.cancel()
+        follow.notifier.clear()
     }
 
     // Con "finché c'è la notifica", letta o scartata la notifica l'iniziale si spegne,
     // o passa alla chat scelta con la notifica più recente.
-    private fun followNotifications(groups: Map<Int, ChatNotifications>) {
+    @Synchronized
+    private fun followNotifications(slot: AccountSlot, changed: Map<Int, ChatNotifications>) {
+        follows[slot]?.groups = changed
         if (app.glyph.seconds.value != 0) return
         val display = glyphs ?: return
         val shown = display.shown()
-        if (shown != null && groups.values.none { it.chatId == shown }) {
+        val groups = follows.flatMap { (owner, follow) -> follow.groups.values.map { owner to it } }
+        if (shown != null && groups.none { it.second.chatId == shown }) {
             display.hide(shown)
             if (app.mute.isMuted() || app.saver.on.value) return
-            groups.values
-                .filter { it.chatId in app.glyph.chats.value }
-                .maxByOrNull { it.messages.lastOrNull()?.date ?: 0 }
-                ?.let { display.showInitial(it.chatId, it.chatTitle, 0, glyphPhoto(it.chatPhoto)) }
+            groups
+                .filter { (owner, group) -> group.chatId in owner.glyphChats.ids.value }
+                .maxByOrNull { (_, group) -> group.messages.lastOrNull()?.date ?: 0 }
+                ?.let { (owner, group) -> display.showInitial(group.chatId, group.chatTitle, 0, glyphPhoto(owner, group.chatPhoto)) }
         }
     }
 
     // La foto della chat per la Glyph, se l'utente ha scelto "Foto di profilo" e il file è già sul telefono.
     // Se manca si chiede a TDLib e per questa volta resta l'iniziale.
-    private fun glyphPhoto(photo: AvatarPhoto?): String? {
+    private fun glyphPhoto(slot: AccountSlot, photo: AvatarPhoto?): String? {
         if (photo == null || !app.glyph.photo.value) return null
-        val path = app.telegram.files.value[photo.fileId]?.path
-        if (path == null) app.telegram.download(photo.fileId, 16)
+        val path = slot.telegram.files.value[photo.fileId]?.path
+        if (path == null) slot.telegram.download(photo.fileId, 16)
         return path
     }
 
@@ -172,13 +212,27 @@ class NotificationHost(private val app: NtnGramApp) {
     }
 }
 
-// Una notifica "conversazione" di Android per ogni gruppo di notifiche di TDLib.
+// Il nome con cui Android distingue le notifiche dei messaggi: i gruppi di TDLib hanno numeri che si
+// ripetono da un account all'altro.
+private fun messageTag(account: Int) = if (account == 0) MESSAGE_TAG else "$MESSAGE_TAG-$account"
+
+// Lo stesso per i comandi delle notifiche, che Android riconosce solo dal numero.
+internal fun requestCode(account: Int, groupId: Int): Int = groupId + account * REQUESTS_PER_ACCOUNT
+
+private const val REQUESTS_PER_ACCOUNT = 100_000_000
+
+// Una notifica "conversazione" di Android per ogni gruppo di notifiche di TDLib di un account.
 private class MessageNotifier(
     private val app: NtnGramApp,
+    private val slot: AccountSlot,
     private val onNewMessage: (ChatNotifications) -> Unit,
 ) {
 
     private val context: Context = app
+    private val tag = messageTag(slot.number)
+    private val groupKey = if (slot.number == 0) GROUP_KEY else "$GROUP_KEY-${slot.number}"
+    private val summaryId = SUMMARY_ID + slot.number
+    private val summaryRequest = SUMMARY_REQUEST - slot.number
     // Le foto già pronte, tonde, per id del file; e quelle richieste a TDLib e non ancora arrivate.
     private val avatarBitmaps = HashMap<Int, Bitmap>()
     private val wanted = HashSet<Int>()
@@ -189,12 +243,12 @@ private class MessageNotifier(
 
     @Synchronized
     fun show(groups: Map<Int, ChatNotifications>) {
-        (shown.keys - groups.keys).forEach { manager.cancel(MESSAGE_TAG, it) }
+        (shown.keys - groups.keys).forEach { manager.cancel(tag, it) }
         groups.values.forEach { group ->
             val before = shown[group.groupId]
-            if (before == null) pushShortcut(group)
+            if (before == null && !group.secret) pushShortcut(group)
             if (before != group) post(group)
-            if (group.alert && before?.messages?.lastOrNull()?.id != group.messages.lastOrNull()?.id) onNewMessage(group)
+            if (group.alert && !group.secret && before?.messages?.lastOrNull()?.id != group.messages.lastOrNull()?.id) onNewMessage(group)
         }
         shown = groups
         postSummary(groups)
@@ -213,8 +267,10 @@ private class MessageNotifier(
         return setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden)
     }
 
-    // L'interruttore "Nascondi il testo a schermo bloccato" è cambiato: si riscrivono le notifiche in corso, senza suonare.
-    fun lockChanged() {
+    // È cambiato l'interruttore "Nascondi il testo a schermo bloccato" o il nome dell'account: si riscrivono le
+    // notifiche in corso, senza suonare.
+    @Synchronized
+    fun redraw() {
         shown.values.forEach { post(it.copy(alert = false)) }
         summarySignature = null
         postSummary(shown)
@@ -224,7 +280,7 @@ private class MessageNotifier(
     // Non suona mai (suonano le singole chat); sparisce quando non resta nessuna notifica.
     private fun postSummary(groups: Map<Int, ChatNotifications>) {
         if (groups.isEmpty()) {
-            if (summarySignature != null) manager.cancel(SUMMARY_TAG, SUMMARY_ID)
+            if (summarySignature != null) manager.cancel(SUMMARY_TAG, summaryId)
             summarySignature = null
             return
         }
@@ -250,7 +306,8 @@ private class MessageNotifier(
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setStyle(inbox)
-            .setGroup(GROUP_KEY)
+            .setSubText(app.accounts.label(slot))
+            .setGroup(groupKey)
             .setGroupSummary(true)
             .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
             .setOnlyAlertOnce(true)
@@ -260,8 +317,9 @@ private class MessageNotifier(
             .setContentIntent(
                 PendingIntent.getActivity(
                     context,
-                    SUMMARY_REQUEST,
+                    summaryRequest,
                     Intent(context, MainActivity::class.java)
+                        .putExtra(EXTRA_ACCOUNT, slot.number)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
@@ -270,15 +328,16 @@ private class MessageNotifier(
             .setDeleteIntent(
                 PendingIntent.getBroadcast(
                     context,
-                    SUMMARY_REQUEST,
+                    summaryRequest,
                     Intent(context, DismissReceiver::class.java)
+                        .putExtra(EXTRA_ACCOUNT, slot.number)
                         .putExtra(EXTRA_GROUP_IDS, groups.keys.toIntArray())
                         .putExtra(EXTRA_MAX_IDS, groups.values.map { g -> g.messages.maxOf { it.id } }.toIntArray()),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
             .build()
-        manager.notify(SUMMARY_TAG, SUMMARY_ID, notification)
+        manager.notify(SUMMARY_TAG, summaryId, notification)
         Diag.log("Riepilogo: $messages messaggi da $chats chat")
     }
 
@@ -287,9 +346,9 @@ private class MessageNotifier(
     private fun avatar(photo: AvatarPhoto?): Icon? {
         if (photo == null || !app.avatars.photos.value) return null
         avatarBitmaps[photo.fileId]?.let { return Icon.createWithBitmap(it) }
-        val path = app.telegram.files.value[photo.fileId]?.path
+        val path = slot.telegram.files.value[photo.fileId]?.path
         if (path == null) {
-            if (wanted.add(photo.fileId)) app.telegram.download(photo.fileId, 32)
+            if (wanted.add(photo.fileId)) slot.telegram.download(photo.fileId, 32)
             return null
         }
         val bitmap = roundBitmap(path) ?: return null
@@ -315,22 +374,26 @@ private class MessageNotifier(
     @Synchronized
     fun avatarsArrived() {
         if (wanted.isEmpty()) return
-        val files = app.telegram.files.value
+        val files = slot.telegram.files.value
         val ready = wanted.filter { files[it]?.path != null }
         if (ready.isEmpty()) return
         wanted.removeAll(ready.toSet())
         shown.values.forEach { group ->
-            pushShortcut(group)
+            if (!group.secret) pushShortcut(group)
             post(group.copy(alert = false))
         }
     }
 
     @Synchronized
     fun clear() {
-        shown.keys.forEach { manager.cancel(MESSAGE_TAG, it) }
-        manager.cancel(SUMMARY_TAG, SUMMARY_ID)
+        shown.keys.forEach { manager.cancel(tag, it) }
+        manager.cancel(SUMMARY_TAG, summaryId)
         summarySignature = null
         shown = emptyMap()
+        val prefix = shortcutPrefix()
+        shortcuts.getShortcuts(ShortcutManager.FLAG_MATCH_DYNAMIC or ShortcutManager.FLAG_MATCH_CACHED)
+            .map { it.id }.filter { it.startsWith(prefix) }
+            .takeIf { it.isNotEmpty() }?.let(shortcuts::removeLongLivedShortcuts)
     }
 
     // Android mette le notifiche tra le conversazioni solo se la chat ha una scorciatoia.
@@ -342,7 +405,7 @@ private class MessageNotifier(
                     .setLongLived(true)
                     .apply { avatar(group.chatPhoto)?.let { setIcon(it) } }
                     .setPerson(Person.Builder().setName(group.chatTitle).setKey(shortcutId(group)).build())
-                    .setIntent(openChatIntent(context, group.chatId).setAction(Intent.ACTION_VIEW))
+                    .setIntent(openChatIntent(context, group.chatId, account = slot.number).setAction(Intent.ACTION_VIEW))
                     .build(),
             )
         } catch (e: IllegalStateException) {
@@ -385,7 +448,8 @@ private class MessageNotifier(
         val notification = Notification.Builder(context, CHANNEL_MESSAGES)
             .setSmallIcon(R.drawable.ic_notification)
             .setStyle(style)
-            .setShortcutId(shortcutId(group))
+            .apply { if (!group.secret) setShortcutId(shortcutId(group)) }
+            .setSubText(app.accounts.label(slot))
             .apply { avatar(group.chatPhoto ?: last.senderPhoto)?.let { setLargeIcon(it) } }
             .setCategory(Notification.CATEGORY_MESSAGE)
             .setWhen(last.date * 1000L)
@@ -397,31 +461,33 @@ private class MessageNotifier(
             .lockScreen()
             // Tutte le chat stanno nello stesso gruppo del riepilogo. Il riepilogo non suona mai:
             // suona la singola chat, a meno che sia silenziosa (allora suonerebbe solo il riepilogo, cioè niente).
-            .setGroup(GROUP_KEY)
+            .setGroup(groupKey)
             .setGroupAlertBehavior(if (group.alert) Notification.GROUP_ALERT_CHILDREN else Notification.GROUP_ALERT_SUMMARY)
-            .addAction(replyAction(group, topicIds, last))
+            // A una chat segreta si risponde solo da dentro.
+            .apply { if (!group.secret) addAction(replyAction(group, topicIds, last)) }
             .addAction(markReadAction(group, topicIds, last))
             .setContentIntent(
                 PendingIntent.getActivity(
                     context,
-                    group.groupId,
+                    requestCode(slot.number, group.groupId),
                     // Con messaggi di un solo argomento si apre l'argomento, altrimenti il gruppo.
-                    openChatIntent(context, group.chatId, if (topicIds.size == 1) last.topicId else 0, focusMessage(group)),
+                    openChatIntent(context, group.chatId, if (topicIds.size == 1) last.topicId else 0, focusMessage(group), slot.number),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
             .setDeleteIntent(
                 PendingIntent.getBroadcast(
                     context,
-                    group.groupId,
+                    requestCode(slot.number, group.groupId),
                     Intent(context, DismissReceiver::class.java)
+                        .putExtra(EXTRA_ACCOUNT, slot.number)
                         .putExtra(EXTRA_GROUP_ID, group.groupId)
                         .putExtra(EXTRA_MAX_ID, last.id),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
             .build()
-        manager.notify(MESSAGE_TAG, group.groupId, notification)
+        manager.notify(tag, group.groupId, notification)
         NotificationCheck.shown(group.chatTitle)
     }
 
@@ -449,7 +515,7 @@ private class MessageNotifier(
                 StyleKind.Underline -> UnderlineSpan()
                 StyleKind.Strike -> StrikethroughSpan()
                 StyleKind.Code, StyleKind.Pre -> TypefaceSpan("monospace")
-                StyleKind.Spoiler -> null
+                StyleKind.Spoiler, StyleKind.CustomEmoji -> null
             }
             if (what != null) result.setSpan(what, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
@@ -460,6 +526,7 @@ private class MessageNotifier(
     private fun actionIntent(action: String, receiver: Class<*>, group: ChatNotifications, topicIds: List<Int>, last: NotificationMessage): Intent =
         Intent(context, receiver)
             .setAction(action)
+            .putExtra(EXTRA_ACCOUNT, slot.number)
             .putExtra(EXTRA_GROUP_ID, group.groupId)
             .putExtra(EXTRA_MAX_ID, last.id)
             .putExtra(EXTRA_CHAT_ID, group.chatId)
@@ -472,7 +539,7 @@ private class MessageNotifier(
         // Chi risponde scrive nella notifica: l'intento deve poter essere completato, quindi è modificabile.
         val intent = PendingIntent.getBroadcast(
             context,
-            group.groupId,
+            requestCode(slot.number, group.groupId),
             actionIntent(ACTION_REPLY, ReplyReceiver::class.java, group, topicIds, last),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
@@ -486,7 +553,7 @@ private class MessageNotifier(
     private fun markReadAction(group: ChatNotifications, topicIds: List<Int>, last: NotificationMessage): Notification.Action {
         val intent = PendingIntent.getBroadcast(
             context,
-            group.groupId,
+            requestCode(slot.number, group.groupId),
             actionIntent(ACTION_MARK_READ, MarkReadReceiver::class.java, group, topicIds, last),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -495,24 +562,28 @@ private class MessageNotifier(
             .build()
     }
 
-    private fun shortcutId(group: ChatNotifications) = "chat-${group.chatId}"
+    private fun shortcutPrefix() = if (slot.number == 0) "chat-" else "account${slot.number}-chat-"
+
+    private fun shortcutId(group: ChatNotifications) = shortcutPrefix() + group.chatId
 }
+
+// L'account di una notifica; null se nel frattempo se ne è usciti.
+private fun Intent.slot(app: NtnGramApp): AccountSlot? = app.accounts.byNumber(getIntExtra(EXTRA_ACCOUNT, 0))
 
 // Notifica scartata con uno swipe: TDLib non la ripropone.
 class DismissReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val telegram = intent.slot(context.applicationContext as NtnGramApp)?.telegram ?: return
         // Il riepilogo scartato: tutte le chat che c'erano.
         val groupIds = intent.getIntArrayExtra(EXTRA_GROUP_IDS)
         if (groupIds != null) {
             val maxIds = intent.getIntArrayExtra(EXTRA_MAX_IDS) ?: IntArray(0)
-            val telegram = (context.applicationContext as NtnGramApp).telegram
             groupIds.forEachIndexed { i, id -> telegram.dismissNotifications(id, maxIds.getOrElse(i) { Int.MAX_VALUE }) }
             return
         }
         val groupId = intent.getIntExtra(EXTRA_GROUP_ID, 0)
         if (groupId == 0) return
-        (context.applicationContext as NtnGramApp).telegram
-            .dismissNotifications(groupId, intent.getIntExtra(EXTRA_MAX_ID, 0))
+        telegram.dismissNotifications(groupId, intent.getIntExtra(EXTRA_MAX_ID, 0))
     }
 }
 
@@ -521,18 +592,19 @@ class DismissReceiver : BroadcastReceiver() {
 class MarkReadReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as NtnGramApp
+        val slot = intent.slot(app) ?: return
         val groupId = intent.getIntExtra(EXTRA_GROUP_ID, 0)
         val pending = goAsync()
-        app.network.acquire("segna come letto")
-        app.telegram.markNotificationRead(
+        app.network.acquire("segna come letto", slot)
+        slot.telegram.markNotificationRead(
             intent.getLongExtra(EXTRA_CHAT_ID, 0),
             intent.getIntExtra(EXTRA_TOPIC_ID, 0),
             intent.getLongArrayExtra(EXTRA_MESSAGE_IDS) ?: LongArray(0),
             groupId,
             intent.getIntExtra(EXTRA_MAX_ID, 0),
         ) {
-            context.getSystemService(NotificationManager::class.java).cancel(MESSAGE_TAG, groupId)
-            app.network.release(READ_GRACE_MS, tr(R.string.segnato_come_letto))
+            context.getSystemService(NotificationManager::class.java).cancel(messageTag(slot.number), groupId)
+            app.network.release(READ_GRACE_MS, tr(R.string.segnato_come_letto), slot)
             pending.finish()
         }
     }
@@ -542,16 +614,18 @@ class MarkReadReceiver : BroadcastReceiver() {
 class ReplyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as NtnGramApp
+        // La risposta parte dall'account a cui hanno scritto, qualunque sia quello in uso.
+        val slot = intent.slot(app) ?: return
         val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim()
         val groupId = intent.getIntExtra(EXTRA_GROUP_ID, 0)
         val manager = context.getSystemService(NotificationManager::class.java)
         if (text.isNullOrEmpty()) {
-            manager.cancel(MESSAGE_TAG, groupId)
+            manager.cancel(messageTag(slot.number), groupId)
             return
         }
         val pending = goAsync()
-        app.network.acquire("risposta dalla notifica")
-        app.telegram.replyFromNotification(
+        app.network.acquire("risposta dalla notifica", slot)
+        slot.telegram.replyFromNotification(
             chatId = intent.getLongExtra(EXTRA_CHAT_ID, 0),
             topicId = intent.getIntExtra(EXTRA_TOPIC_ID, 0),
             replyToId = intent.getLongExtra(EXTRA_REPLY_TO, 0),
@@ -561,14 +635,14 @@ class ReplyReceiver : BroadcastReceiver() {
             maxNotificationId = intent.getIntExtra(EXTRA_MAX_ID, 0),
         ) { sent ->
             Diag.log("Risposta dalla notifica ${if (sent) "inviata" else "non inviata"}")
-            manager.cancel(MESSAGE_TAG, groupId)
+            manager.cancel(messageTag(slot.number), groupId)
             if (!sent) {
                 android.os.Handler(Looper.getMainLooper()).post {
                     android.widget.Toast.makeText(context, tr(R.string.risposta_non_inviata), android.widget.Toast.LENGTH_LONG).show()
                 }
             }
             // Il messaggio parte quando c'è la rete: la si tiene accesa ancora un po'.
-            app.network.release(REPLY_GRACE_MS, tr(R.string.risposta_inviata))
+            app.network.release(REPLY_GRACE_MS, tr(R.string.risposta_inviata), slot)
             pending.finish()
         }
     }

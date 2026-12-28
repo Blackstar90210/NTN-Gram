@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -118,7 +119,7 @@ internal fun AutoDownload(kind: ContentKind, media: Media, file: LocalFileState?
     val grid by app.data.grid.collectAsState()
     val network by app.networkKind.state.collectAsState()
     val saver by app.saver.on.collectAsState()
-    val stopped by app.transfers.stopped.collectAsState()
+    val stopped by remember { app.transfers.stopped(app.accounts.active.value) }.collectAsState(emptySet())
     val wanted = !saver && media.fileId !in stopped && grid.allows(kind, media.size, network)
     val missing = file?.path == null
     LaunchedEffect(media.fileId, wanted, missing) {
