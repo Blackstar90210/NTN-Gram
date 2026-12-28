@@ -141,8 +141,6 @@ Le voci visibili dipendono dai permessi che hai in quel canale o gruppo.
 
 **Stiamo lavorando per introdurre:**
 
-- chiamate;
-- videochiamate;
 - la scrittura degli articoli, per gli utenti Telegram Premium.
 
 <details>
@@ -383,8 +381,6 @@ What you see depends on your rights in that channel or group.
 
 **We are working on:**
 
-- voice calls;
-- video calls;
 - writing articles, for Telegram Premium users.
 
 <details>
