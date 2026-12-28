@@ -1,13 +1,14 @@
 name: Annuncio su Telegram
 
 # Quando esce una release vera (non pre-release), il bot la annuncia nel canale
-# in italiano e in inglese. Dalle note prende il primo paragrafo italiano e il
-# primo dopo il titolo "## English". Il codice del bot è il segreto
-# TELEGRAM_BOT_TOKEN del repository.
+# in italiano e in inglese, con l'APK allegato. Dalle note prende il primo
+# paragrafo italiano e il primo dopo il titolo "## English". Un bot può caricare
+# al massimo 50 MB: oltre, manda solo il testo con il link. Il codice del bot è
+# il segreto TELEGRAM_BOT_TOKEN del repository.
 #
 # Avvio a mano (Actions > Annuncio su Telegram > Run workflow):
 #   controlla  verifica bot e canale, non scrive niente
-#   prova      manda l'annuncio a una chat di prova
+#   prova      manda l'annuncio a una chat di prova (con il tag, anche l'APK)
 #   pubblica   rimanda al canale vero l'annuncio di una release
 on:
   release:
@@ -45,7 +46,7 @@ jobs:
           CHAT_PROVA: ${{ inputs.chat_prova }}
         run: |
           python3 - <<'PY'
-          import json, os, re, subprocess, sys, urllib.error, urllib.request
+          import json, os, re, subprocess, sys, urllib.error, urllib.request, uuid
 
           env = os.environ
           token = env.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -55,16 +56,46 @@ jobs:
           def fine(messaggio):
               sys.exit("ERRORE: " + messaggio)
 
-          def telegram(metodo, **dati):
+          def telegram(metodo, file=None, **dati):
+              if file is None:
+                  corpo, tipo = json.dumps(dati).encode(), "application/json"
+              else:
+                  # Invio di un file: modulo "multipart" scritto a mano.
+                  nome, contenuto = file
+                  confine = uuid.uuid4().hex
+                  parti = [
+                      f'--{confine}\r\nContent-Disposition: form-data; name="{campo}"\r\n\r\n{valore}\r\n'.encode()
+                      for campo, valore in dati.items()]
+                  parti.append(
+                      f'--{confine}\r\nContent-Disposition: form-data; name="document"; filename="{nome}"\r\n'
+                      'Content-Type: application/vnd.android.package-archive\r\n\r\n'.encode())
+                  parti += [contenuto, f"\r\n--{confine}--\r\n".encode()]
+                  corpo, tipo = b"".join(parti), f"multipart/form-data; boundary={confine}"
               richiesta = urllib.request.Request(
                   f"https://api.telegram.org/bot{token}/{metodo}",
-                  data=json.dumps(dati).encode(),
-                  headers={"Content-Type": "application/json"})
+                  data=corpo, headers={"Content-Type": tipo})
               try:
-                  with urllib.request.urlopen(richiesta, timeout=30) as risposta:
+                  with urllib.request.urlopen(richiesta, timeout=300 if file else 30) as risposta:
                       return json.load(risposta)["result"]
               except urllib.error.HTTPError as errore:
                   fine(f"Telegram ha rifiutato {metodo}: {json.load(errore).get('description')}")
+
+          def lunghezza(testo):
+              # Telegram conta così: le emoji valgono due.
+              return len(testo.encode("utf-16-le")) // 2
+
+          def scarica_apk(release):
+              apk = [a for a in release.get("assets") or [] if a["name"].lower().endswith(".apk")]
+              if len(apk) != 1:
+                  fine(f"nella release ci sono {len(apk)} file APK, ne serve uno. Non ho mandato niente.")
+              if apk[0]["size"] > 50_000_000:
+                  print("::warning::L'APK supera i 50 MB: mando solo il testo con il link.")
+                  return None
+              with urllib.request.urlopen(apk[0]["browser_download_url"], timeout=300) as risposta:
+                  contenuto = risposta.read()
+              if len(contenuto) != apk[0]["size"]:
+                  fine("l'APK non si è scaricato per intero. Non ho mandato niente.")
+              return apk[0]["name"], contenuto
 
           def semplice(testo):
               testo = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", testo)
@@ -93,8 +124,8 @@ jobs:
               link = release["html_url"]
               testo = f"{titolo}\n\n🇮🇹 {italiano}\n\n🇬🇧 {inglese}"
               coda = f"\n\nScarica · Download: {link}"
-              # Limite di Telegram: 4096 caratteri (le emoji ne contano due).
-              while len((testo + coda).encode("utf-16-le")) // 2 > 4096:
+              # Limite di Telegram per un messaggio: 4096 caratteri.
+              while lunghezza(testo + coda) > 4096:
                   testo = testo[:-20].rstrip() + "…"
               return testo + coda
 
@@ -117,8 +148,6 @@ jobs:
           elif tag:
               release = json.loads(subprocess.check_output(
                   ["gh", "api", f"repos/{env['GITHUB_REPOSITORY']}/releases/tags/{tag}"]))
-              if azione == "pubblica" and (release["prerelease"] or release["draft"]):
-                  fine(f"{tag} è una bozza o una pre-release: non va nel canale.")
           elif azione == "prova":
               release = {
                   "name": "NTN-Gram 0.0.0: Prova", "tag_name": "prova",
@@ -127,12 +156,30 @@ jobs:
           else:
               fine("per pubblicare serve il tag della release.")
 
+          # Solo versioni ufficiali, qualunque sia il modo di avvio.
+          if release.get("prerelease") or release.get("draft"):
+              fine(f"{release['tag_name']} è una bozza o una pre-release: non va nel canale.")
+
           destinazione = canale
           if azione == "prova":
               destinazione = env.get("CHAT_PROVA", "").strip()
               if not destinazione or destinazione.lower() == canale.lower():
                   fine("per la prova serve un canale diverso da quello vero.")
 
-          telegram("sendMessage", chat_id=destinazione, text=annuncio(release))
+          testo = annuncio(release)
+          # La prova senza tag è un testo di esempio: non ha file.
+          esempio = azione == "prova" and not tag
+          # Si scarica prima di scrivere: se l'APK ha problemi, il canale resta com'è.
+          apk = None if esempio else scarica_apk(release)
+
+          if apk is None:
+              telegram("sendMessage", chat_id=destinazione, text=testo)
+          elif lunghezza(testo) <= 1024:
+              # Un solo messaggio: l'APK con l'annuncio come didascalia.
+              telegram("sendDocument", file=apk, chat_id=destinazione, caption=testo)
+          else:
+              # La didascalia di un file ha al massimo 1024 caratteri.
+              telegram("sendMessage", chat_id=destinazione, text=testo)
+              telegram("sendDocument", file=apk, chat_id=destinazione)
           print("Annuncio mandato.")
           PY
