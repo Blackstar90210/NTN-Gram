@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>NTN-Gram 1.0 · immagini</title>
+<title>NTN-Gram · immagini</title>
 <style>
 @font-face{font-family:Geist;src:url(../../../designsystem/src/main/res/font/geist.ttf);font-weight:100 900}
 @font-face{font-family:Gelasio;src:url(../../../designsystem/src/main/res/font/gelasio_medium.ttf)}
@@ -23,7 +23,6 @@ body{margin:0;background:#808080}
 .poster{position:relative;overflow:hidden;background:var(--bg);color:var(--text);font-family:Geist,sans-serif;width:1080px;height:1350px}
 .poster.largo{width:1600px;height:900px}
 .testa{position:absolute;left:72px;right:72px;top:72px;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:500;letter-spacing:.14em}
-.testa i{font:normal 32px Doto;letter-spacing:0}
 .poster h1{position:absolute;left:70px;right:60px;top:138px;margin:0;font:normal 76px/1.06 Gelasio;letter-spacing:-.01em}
 .poster p.s{position:absolute;left:72px;right:72px;margin:0;font-size:28px;line-height:1.35;color:var(--text2)}
 .punto{display:inline-block;width:14px;height:14px;border-radius:7px;background:#D71921;margin-right:14px;vertical-align:middle}
@@ -31,7 +30,7 @@ body{margin:0;background:#808080}
 /* Telefono */
 .tel{position:absolute;transform-origin:0 0;border-radius:46px;box-shadow:0 0 0 10px var(--cornice),0 30px 80px #0003}
 .sch{width:420px;height:933px;position:relative;overflow:hidden;background:var(--bg);border-radius:36px}
-.av{flex-shrink:0;width:48px;height:48px;border-radius:50%;background:var(--avatar);font:22px Doto;overflow:hidden}
+.av{flex-shrink:0;width:48px;height:48px;border-radius:50%;background:var(--avatar);font:500 22px Geist;overflow:hidden}
 .av svg{width:100%;height:100%;display:block}
 .i48{width:48px;height:48px;border-radius:24px;flex-shrink:0}
 
@@ -61,7 +60,7 @@ body{margin:0;background:#808080}
 .arch span{margin-left:auto;font-size:14px;color:var(--text2);margin-right:4px}
 .sfuma{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(transparent,var(--bg) 78%)}
 .barra{position:absolute;left:16px;right:16px;bottom:28px;display:flex;gap:8px}
-.lato{width:56px;height:56px;border-radius:28px;background:var(--navSide);font:24px Doto;flex-shrink:0}
+.lato{width:56px;height:56px;border-radius:28px;background:var(--navSide);font:500 24px Geist;flex-shrink:0}
 .pil{flex:1;height:56px;border-radius:28px;background:var(--raised);padding:4px;display:flex;color:var(--idle)}
 .pil>div{width:48px;height:48px;flex-shrink:0}
 .pil>.on{flex:1;border-radius:24px;background:var(--navSel);color:var(--text);font-size:16px}
@@ -264,7 +263,7 @@ const lista = `<div class="pag">${cima('Hai <b>3 chat</b> da leggere.', I.matita
 const raggio = (io, pos) => { const a = pos === 'u' ? 4 : 18, b = pos === 'p' ? 4 : 18; return io ? `18px ${a}px ${b}px 18px` : `${a}px 18px 18px ${b}px`; };
 const bolla = (io, pos, ora, corpo, cl = '') => `<div class="rm${io ? ' io' : ''}${pos === 'u' ? ' p' : ''}"><div class="fu ${cl}" style="border-radius:${raggio(io, pos)}">${corpo}<div class="ora">${ora}${io ? I.letto : ''}</div></div></div>`;
 const rea = (...r) => `<div class="rea">${r.map(([e, n, mia]) => `<span class="c${mia ? ' mia' : ''}">${e}<i>${n}</i></span>`).join('')}</div>`;
-const testata = (n, s) => `<div class="ct"><div class="i48 c">${I.dietro}</div><div class="n">${n}<small>${s}</small></div><div class="i48 c">${I.altro}</div></div>`;
+const testata = (n, s) => `<div class="ct"><div class="i48 c">${I.dietro}</div><div class="n"><span style="font:500 22px/28px Gelasio">${n}</span><small>${s}</small></div><div class="i48 c">${I.altro}</div></div>`;
 const scrivi = `<div class="scr"><div class="cam"><div class="i48 c">${I.piu}</div>Messaggio</div><div class="mic c">${I.mic}</div></div>`;
 // Fascia dei messaggi fissati e avvisi di servizio
 const fissato = (n, t) => `<div class="fis"><div class="pu">${'<i></i>'.repeat(n)}</div><div class="t"><small>Messaggio fissato · 1 di ${n}</small>${t}</div><div class="i48 c" style="margin-right:4px">${I.righe}</div></div>`;
@@ -332,8 +331,8 @@ const appunto = salvati + `<div class="velo"></div><div class="riq"><div class="
   <div class="mini"><div>${foto('tramonto')}<div class="k c">${I.xs}</div></div><div>${foto('lago')}<div class="k c">${I.xs}</div><div class="du">0:12</div></div><div class="c">${I.piu}</div></div>
   <div class="scri c" style="margin-top:16px">Salva</div><div class="ann c">Annulla</div></div>`;
 
-// L'icona dell'app, come in res/drawable/ic_launcher_foreground.xml: N a punti, quello al centro rosso
-const icona = `<svg width="64" height="64" viewBox="18 18 72 72" fill="#fff">${[34, 44, 54, 64, 74].map(y => `<circle cx="34" cy="${y}" r="3.5"/><circle cx="74" cy="${y}" r="3.5"/>`).join('')}<circle cx="44" cy="44" r="3.5"/><circle cx="64" cy="64" r="3.5"/><circle cx="54" cy="54" r="3.5" fill="#D71921"/></svg>`;
+// L'icona dell'app, come in res/drawable/ic_launcher_foreground.xml: fumetto con i puntini e aeroplanino
+const icona = `<svg width="64" height="64" viewBox="18 18 72 72"><defs><linearGradient id="ala" gradientUnits="userSpaceOnUse" x1="43.4" y1="71.1" x2="51.037" y2="78.737"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".75"/></linearGradient></defs><path fill="#fff" fill-rule="evenodd" d="M46.637,58.000L65,58A15,15 0 0 0 65,28L43,28A15,15 0 0 0 36.587,56.560L37.174,54.267L37.187,54.218L37.201,54.169L37.216,54.120L37.231,54.071L37.247,54.023L37.263,53.975L37.280,53.927L37.298,53.879L37.376,53.687L37.466,53.485L37.573,53.273L37.701,53.047L37.858,52.805L38.054,52.545L38.301,52.268L38.615,51.980L39.010,51.694L39.498,51.434L40.071,51.234L40.703,51.126L41.344,51.128L41.945,51.231L42.471,51.408L42.910,51.626L43.268,51.861L43.559,52.095L43.795,52.321L43.990,52.535L44.153,52.739L44.293,52.932L44.415,53.116L44.523,53.294L44.547,53.336L44.570,53.378L44.593,53.421L44.615,53.463L44.637,53.506L44.658,53.550L44.678,53.593L44.698,53.637ZM38.200,43a4.1,4.1 0 1,0 8.2,0a4.1,4.1 0 1,0 -8.2,0zM49.900,43a4.1,4.1 0 1,0 8.2,0a4.1,4.1 0 1,0 -8.2,0z"/><path fill="#D71921" d="M61.600,43a4.1,4.1 0 1,0 8.2,0a4.1,4.1 0 1,0 -8.2,0z"/><path fill="#fff" d="M34.465,78.966L46.684,66.747L41.491,55.063Q40.956,54.146 40.574,55.139Z"/><path fill="url(#ala)" d="M35.534,80.035L47.753,67.816L59.437,73.009Q60.354,73.544 59.361,73.926Z"/></svg>`;
 const pref = (chi, p) => `<div>${av(chi)}${p ? `<u class="${p}"></u>` : ''}</div>`;
 const home = `<div class="home"><div class="st"><span>10:42</span><span>87%</span></div><div class="oro">10:42</div><div class="dat">sab 26 dic</div><div class="wg">
   <div class="w w2"><div class="l">NON LETTI</div><div class="num">3</div><div class="de">da 3 chat</div></div>
@@ -379,13 +378,13 @@ const segreta = testata('Giulia', 'online') + `<div class="ms">${oggi}
   ${bolla(1, 's', '19:26', 'Promesso 🤐')}</div>${scrivi}`;
 
 // Il primo passo della guida, sulla lista delle chat, e la pagina Feedback
-const guida = lista + `<div class="luce"></div><div class="gui"><div class="pas">${Array.from({ length: 10 }, (_, k) => `<i class="${k ? '' : 's'}"></i>`).join('')}<span>1 di 10</span></div>
+const guida = lista + `<div class="luce"></div><div class="gui"><div class="pas">${Array.from({ length: 16 }, (_, k) => `<i class="${k ? '' : 's'}"></i>`).join('')}<span>1 di 16</span></div>
   <h4>Solo le chat da leggere</h4><p>Tocca la matita: restano solo le chat con messaggi nuovi. Toccala di nuovo per rivederle tutte.</p>
   <div class="cas"><i></i>Non chiedere più</div><div class="pie"><div class="c">Chiudi</div><div class="c s">Avanti</div></div></div>`;
 const feedback = `<div style="padding:44px 0 0 12px"><div class="i48 c">${I.dietro}</div></div><div class="fb"><div style="font:40px/44px Gelasio;padding:12px 16px 0">Feedback</div>
   <div class="lab sez">Cosa è successo?</div><div class="cas">Il vocale riparte da capo quando giro il telefono.</div>
   <div class="sot"><span>Non scrivere numeri di telefono, codici o messaggi di altre persone.</span><span>50 / 1500</span></div>
-  <div class="lab sez">Dati aggiunti alla segnalazione</div><div class="gr gm"><div class="riga" style="min-height:0"><div class="co"><span class="nome">NTN-Gram</span><span class="pre">Versione 1.0, build 167</span></div></div>
+  <div class="lab sez">Dati aggiunti alla segnalazione</div><div class="gr gm"><div class="riga" style="min-height:0"><div class="co"><span class="nome">NTN-Gram</span><span class="pre">Versione 1.1.0, build 175</span></div></div>
   <div class="riga" style="min-height:0"><div class="co"><span class="nome">Telefono</span><span class="pre">Nothing A024</span><span class="pre" style="margin:0">Processore: Qualcomm SM8735</span><span class="pre" style="margin:0">Schermo: 1260 × 2800, 120 Hz</span><span class="pre" style="margin:0">Android 16</span></div><div class="sw on"></div></div></div>
   <div class="sot">Non viene aggiunto altro: né il tuo nome, né il numero, né le chat.</div>
   <div class="giu"><p>Su GitHub serve un account e la segnalazione è pubblica. Per email la legge solo chi sviluppa l’app, che vede il tuo indirizzo.</p><div class="c">Continua su GitHub</div><div class="c">Invia per email</div></div></div>`;
@@ -394,11 +393,11 @@ const feedback = `<div style="padding:44px 0 0 12px"><div class="i48 c">${I.diet
 const retro = (t) => phone3({ chiaro: t === 'chiaro', stile: 'position:absolute;left:160px;top:520px;width:760px;filter:drop-shadow(0 30px 40px #0002)' });
 
 const tel = (c, x, y, s = .94) => `<div class="tel" style="left:${x}px;top:${y}px;transform:scale(${s})"><div class="sch">${c}</div></div>`;
-const testa = '<div class="testa"><span>NTN-GRAM</span><i>1.0</i></div>';
+const testa = '<div class="testa"><span>NTN-GRAM</span></div>';
 const due = (t, a, b) => ['', `${testa}<h1>${t}</h1>${tel(a, 105, 400)}${tel(b, 580, 400)}`];
 const POSTER = {
   copertina: ['largo', `<div class="testa" style="right:auto">NTN-GRAM</div><h1 style="top:270px;font-size:88px;right:880px">Le tue chat,<br>in stile<br>Nothing OS.</h1>
-    <p class="s" style="top:590px;right:900px">Client Telegram non ufficiale<br>per Android 16 e 17.</p><div style="position:absolute;left:70px;bottom:72px;font:56px/1 Doto">1.0</div>${tel(lista, 760, 70, .82)}${tel(chat, 1176, 70, .82)}`],
+    <p class="s" style="top:590px;right:900px">Client Telegram non ufficiale<br>per Android 16 e 17.</p>${tel(lista, 760, 70, .82)}${tel(chat, 1176, 70, .82)}`],
   salvati: due('I messaggi salvati<br>diventano appunti.', salvati, appunto),
   media: due('Foto, album<br>e sticker.', album, sticker),
   vocali: ['', `${testa}<h1>Vocali e<br>videomessaggi.</h1><p class="s" style="top:318px">La trascrizione avviene sul telefono.</p>${tel(vocali, 105, 400)}${tel(videomess, 580, 400)}`],
@@ -448,10 +447,10 @@ const EN = {
   'Guarda che vista da qui!': 'Look at the view from here!', 'Bellissima! Arrivo tra poco.': "Beautiful! I'll be there soon.", 'Da ascoltare una volta': 'Listen once',
   '1 foto': '1 photo', 'Si vede una volta': 'Can be viewed once', 'Qualità originale': 'Original quality', 'Non disponibile con il timer': 'Not available with the timer', 'Aggiungi una didascalia': 'Add a caption',
   "Com'è venuta la sorpresa per Marco?": "How did Marco's surprise turn out?", 'Foto da vedere una volta': 'Photo to view once', 'Tocca per vedere': 'Tap to view', 'Non farla vedere a nessuno!': "Don't show it to anyone!", 'Promesso 🤐': 'Promise 🤐',
-  'Una guida per iniziare,': 'A guide to get started,', 'Feedback per dire la tua.': 'Feedback to have your say.', '1 di 10': '1 of 10', 'Solo le chat da leggere': 'Only chats to read',
+  'Una guida per iniziare,': 'A guide to get started,', 'Feedback per dire la tua.': 'Feedback to have your say.', '1 di 16': '1 of 16', 'Solo le chat da leggere': 'Only chats to read',
   'Tocca la matita: restano solo le chat con messaggi nuovi. Toccala di nuovo per rivederle tutte.': 'Tap the pencil: only chats with new messages stay. Tap it again to see them all.',
   'Non chiedere più': "Don't ask again", 'Avanti': 'Next', 'Cosa è successo?': 'What happened?', 'Il vocale riparte da capo quando giro il telefono.': 'The voice message starts over when I rotate my phone.', '50 / 1500': '53 / 1500',
-  'Non scrivere numeri di telefono, codici o messaggi di altre persone.': "Don't write phone numbers, codes or other people's messages.", 'Dati aggiunti alla segnalazione': 'Data added to the report', 'Versione 1.0, build 167': 'Version 1.0, build 167',
+  'Non scrivere numeri di telefono, codici o messaggi di altre persone.': "Don't write phone numbers, codes or other people's messages.", 'Dati aggiunti alla segnalazione': 'Data added to the report', 'Versione 1.1.0, build 175': 'Version 1.1.0, build 175',
   'Telefono': 'Phone', 'Processore: Qualcomm SM8735': 'Processor: Qualcomm SM8735', 'Schermo: 1260 × 2800, 120 Hz': 'Display: 1260 × 2800, 120 Hz',
   'Non viene aggiunto altro: né il tuo nome, né il numero, né le chat.': 'Nothing else is added: not your name, your number or your chats.',
   'Su GitHub serve un account e la segnalazione è pubblica. Per email la legge solo chi sviluppa l’app, che vede il tuo indirizzo.': "GitHub needs an account and the report is public. By email only the app's developer reads it, and sees your address.",

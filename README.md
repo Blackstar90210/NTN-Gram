@@ -5,7 +5,7 @@
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="promo/1.0/copertina-scuro.png">
-    <img src="promo/1.0/copertina-chiaro.png" width="100%" alt="NTN-Gram 1.0: lista delle chat e conversazione">
+    <img src="promo/1.0/copertina-chiaro.png" width="100%" alt="NTN-Gram: lista delle chat e conversazione">
   </picture>
 </p>
 
@@ -82,7 +82,7 @@ Prima di installarla, tieni presente che:
   </picture>
 </p>
 
-Tocca un'immagine per ingrandirla. Le schermate, della versione 1.0, sono ricostruite dal codice dell'app: non sono foto dello schermo. Nomi, messaggi e immagini sono inventati.
+Tocca un'immagine per ingrandirla. Le schermate sono ricostruite dal codice dell'app: non sono foto dello schermo. Nomi, messaggi e immagini sono inventati.
 
 <a name="it-funzioni"></a>
 
@@ -257,7 +257,7 @@ I caratteri sono Geist, Gelasio e Doto, con licenza SIL Open Font License 1.1.
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="promo/1.0/en/copertina-scuro.png">
-    <img src="promo/1.0/en/copertina-chiaro.png" width="100%" alt="NTN-Gram 1.0: chat list and conversation">
+    <img src="promo/1.0/en/copertina-chiaro.png" width="100%" alt="NTN-Gram: chat list and conversation">
   </picture>
 </p>
 
@@ -330,7 +330,7 @@ Before you install it, keep in mind that:
   </picture>
 </p>
 
-Tap an image to enlarge it. The screens show version 1.0 and are recreated from the app's code: they are not screenshots. Names, messages and pictures are made up.
+Tap an image to enlarge it. The screens are recreated from the app's code: they are not screenshots. Names, messages and pictures are made up.
 
 <a name="en-features"></a>
 
