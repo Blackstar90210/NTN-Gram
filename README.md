@@ -17,7 +17,7 @@
 
 > **Non è l'app ufficiale di Telegram** e non è collegata a Telegram né a Nothing. Usa l'API di Telegram.
 
-**Vai a:** [Scarica](#it-scarica) · [Anteprima](#it-anteprima) · [Cosa fa](#it-funzioni) · [Cosa manca](#it-manca) · [Privacy](#it-privacy) · [Pareri](#it-pareri) · [Per chi programma](#it-codice) · [Licenza](#it-licenza)
+**Vai a:** [Scarica](#it-scarica) · [Anteprima](#it-anteprima) · [Cosa fa](#it-funzioni) · [Cosa manca](#it-manca) · [Privacy](#it-privacy) · [Pareri](#it-pareri) · [Per chi programma](#it-codice) · [Sostieni](#it-sostieni) · [Licenza](#it-licenza)
 
 <a name="it-scarica"></a>
 
@@ -230,6 +230,14 @@ Per un APK di rilascio firmato: `NTNGRAM_KEYSTORE` (file PKCS12, alias `ntngram`
 
 </details>
 
+<a name="it-sostieni"></a>
+
+## Sostieni il progetto
+
+NTN-Gram è gratuita. Se ti piace, puoi offrirmi un caffè. La donazione è facoltativa e non sblocca funzioni in più.
+
+<a href="https://paypal.me/LucaMaiolini"><img src="https://img.shields.io/badge/Dona_con-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Dona con PayPal" height="36"></a>
+
 <a name="it-licenza"></a>
 
 ## Licenza
@@ -257,7 +265,7 @@ I caratteri sono Geist, Gelasio e Doto, con licenza SIL Open Font License 1.1.
 
 > **This is not the official Telegram app**, and it is not affiliated with Telegram or Nothing. It uses the Telegram API.
 
-**Jump to:** [Download](#en-download) · [Preview](#en-preview) · [Features](#en-features) · [What's missing](#en-missing) · [Privacy](#en-privacy) · [Feedback](#en-feedback) · [For developers](#en-code) · [License](#en-license)
+**Jump to:** [Download](#en-download) · [Preview](#en-preview) · [Features](#en-features) · [What's missing](#en-missing) · [Privacy](#en-privacy) · [Feedback](#en-feedback) · [For developers](#en-code) · [Support](#en-support) · [License](#en-license)
 
 <a name="en-download"></a>
 
@@ -469,6 +477,14 @@ gradle :app:assembleDebug
 For a signed release APK: `NTNGRAM_KEYSTORE` (PKCS12 file, alias `ntngram`), `NTNGRAM_KEYSTORE_PASSWORD` and `gradle :app:assembleRelease`. Push notifications require your own `app/google-services.json` for the `it.ntngram.app` package; without it, the app works but does not receive push notifications.
 
 </details>
+
+<a name="en-support"></a>
+
+## Support the project
+
+NTN-Gram is free. If you like it, you can buy me a coffee. Donating is optional and doesn't unlock any extra features.
+
+<a href="https://paypal.me/LucaMaiolini"><img src="https://img.shields.io/badge/Donate_with-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal" height="36"></a>
 
 <a name="en-license"></a>
 
