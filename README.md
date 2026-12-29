@@ -236,7 +236,7 @@ Per un APK di rilascio firmato: `NTNGRAM_KEYSTORE` (file PKCS12, alias `ntngram`
 
 NTN-Gram è gratuita. Se ti piace, puoi offrirmi un caffè. La donazione è facoltativa e non sblocca funzioni in più.
 
-<a href="https://paypal.me/LucaMaiolini"><img src="https://img.shields.io/badge/Dona_con-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Dona con PayPal" height="36"></a>
+<a href="https://paypal.me/LucaMaiolini"><img src="https://img.shields.io/badge/Dona_con-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Dona con PayPal" height="36"></a> <a href="https://ko-fi.com/blackstar90210"><img src="https://img.shields.io/badge/Sostienimi_su-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Sostienimi su Ko-fi" height="36"></a>
 
 <a name="it-licenza"></a>
 
@@ -484,7 +484,7 @@ For a signed release APK: `NTNGRAM_KEYSTORE` (PKCS12 file, alias `ntngram`), `NT
 
 NTN-Gram is free. If you like it, you can buy me a coffee. Donating is optional and doesn't unlock any extra features.
 
-<a href="https://paypal.me/LucaMaiolini"><img src="https://img.shields.io/badge/Donate_with-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal" height="36"></a>
+<a href="https://paypal.me/LucaMaiolini"><img src="https://img.shields.io/badge/Donate_with-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal" height="36"></a> <a href="https://ko-fi.com/blackstar90210"><img src="https://img.shields.io/badge/Support_me_on-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support me on Ko-fi" height="36"></a>
 
 <a name="en-license"></a>
 
