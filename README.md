@@ -17,7 +17,7 @@
 
 > **Non è l'app ufficiale di Telegram** e non è collegata a Telegram né a Nothing. Usa l'API di Telegram.
 
-**Vai a:** [Scarica](#it-scarica) · [Anteprima](#it-anteprima) · [Cosa fa](#it-funzioni) · [Cosa manca](#it-manca) · [Privacy](#it-privacy) · [Pareri](#it-pareri) · [Per chi programma](#it-codice) · [Sostieni](#it-sostieni) · [Licenza](#it-licenza)
+**Vai a:** [Scarica](#it-scarica) · [Anteprima](#it-anteprima) · [Cosa fa](#it-funzioni) · [Lingue](#it-lingue) · [Cosa manca](#it-manca) · [Privacy](#it-privacy) · [Pareri](#it-pareri) · [Per chi programma](#it-codice) · [Sostieni](#it-sostieni) · [Licenza](#it-licenza)
 
 <a name="it-scarica"></a>
 
@@ -134,6 +134,16 @@ Tocca un'immagine per ingrandirla. Le schermate sono ricostruite dal codice dell
 Le voci visibili dipendono dai permessi che hai in quel canale o gruppo.
 
 </details>
+
+<a name="it-lingue"></a>
+
+## Lingue
+
+NTN-Gram è disponibile in sei lingue: **italiano, inglese, francese, spagnolo, tedesco e hindi**.
+
+> **Le traduzioni sono state realizzate con l'AI.** L'italiano è la lingua di partenza; le altre cinque non sono ancora state riviste da persone madrelingua, quindi possono esserci errori o frasi poco naturali. **Per migliorarle serve il tuo parere.**
+
+Hai trovato una frase da correggere? Segnalala dall'app, in **Impostazioni › Informazioni › Feedback**, o in una [Issue](../../issues): indica la lingua, la schermata, il testo che leggi e, se puoi, come lo scriveresti.
 
 <a name="it-manca"></a>
 
@@ -265,7 +275,7 @@ I caratteri sono Geist, Gelasio e Doto, con licenza SIL Open Font License 1.1.
 
 > **This is not the official Telegram app**, and it is not affiliated with Telegram or Nothing. It uses the Telegram API.
 
-**Jump to:** [Download](#en-download) · [Preview](#en-preview) · [Features](#en-features) · [What's missing](#en-missing) · [Privacy](#en-privacy) · [Feedback](#en-feedback) · [For developers](#en-code) · [Support](#en-support) · [License](#en-license)
+**Jump to:** [Download](#en-download) · [Preview](#en-preview) · [Features](#en-features) · [Languages](#en-languages) · [What's missing](#en-missing) · [Privacy](#en-privacy) · [Feedback](#en-feedback) · [For developers](#en-code) · [Support](#en-support) · [License](#en-license)
 
 <a name="en-download"></a>
 
@@ -382,6 +392,16 @@ Tap an image to enlarge it. The screens are recreated from the app's code: they 
 What you see depends on your rights in that channel or group.
 
 </details>
+
+<a name="en-languages"></a>
+
+## Languages
+
+NTN-Gram is available in six languages: **Italian, English, French, Spanish, German and Hindi**.
+
+> **The translations were made with AI.** Italian is the source language; the other five have not yet been reviewed by native speakers, so you may find mistakes or unnatural wording. **Your feedback is needed to improve them.**
+
+Found something to fix? Report it from the app, under **Settings › About › Feedback**, or in an [issue](../../issues): tell us the language, the screen, the text you see and, if you can, how you would write it.
 
 <a name="en-missing"></a>
 
