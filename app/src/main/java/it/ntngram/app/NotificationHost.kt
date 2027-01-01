@@ -298,7 +298,7 @@ private class MessageNotifier(
             val last = group.messages.lastOrNull()
             val text = when {
                 last == null || !last.showPreview -> tr(R.string.nuovo_messaggio)
-                else -> describe(last.kind, maskSpoilers(last.text, last.styles))
+                else -> describe(last.kind, maskSpoilers(last.text, last.styles), app.voices.text.value)
             }
             inbox.addLine("${group.chatTitle}: $text")
         }
@@ -500,6 +500,7 @@ private class MessageNotifier(
             return if (original.isBlank()) tr(R.string.ha_reagito, reaction) else tr(R.string.ha_reagito_a, reaction, original)
         }
         if (!message.showPreview) return tr(R.string.nuovo_messaggio)
+        if (hidesVoiceText(message.kind, message.text, app.voices.text.value)) return describe(message.kind, "")
         val masked = maskSpoilers(message.text, message.styles)
         val full = describe(message.kind, masked)
         if (message.styles.isEmpty()) return full

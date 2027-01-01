@@ -35,6 +35,15 @@ fun describe(kind: ContentKind, text: String): String {
     return if (text.isBlank()) label else "$label · $text"
 }
 
+// Se il testo arrivato con un vocale va nascosto. Telegram non dice se è una trascrizione o una frase scritta a mano.
+// Nei propri vocali resta; risposte e messaggi fissati non dicono di chi sono, quindi lì si nasconde sempre.
+fun hidesVoiceText(kind: ContentKind, text: String, voiceText: Boolean, outgoing: Boolean = false): Boolean =
+    kind == ContentKind.Voice && !voiceText && !outgoing && text.isNotBlank()
+
+// Come describe(), senza il testo dei vocali se è nascosto.
+fun describe(kind: ContentKind, text: String, voiceText: Boolean, outgoing: Boolean = false): String =
+    describe(kind, if (hidesVoiceText(kind, text, voiceText, outgoing)) "" else text)
+
 // Di quanti caratteri describe() sposta il testo in avanti (l'etichetta "Foto · "); serve a spostare la formattazione.
 fun describeShift(kind: ContentKind, text: String): Int {
     val label = kind.label() ?: return 0

@@ -63,7 +63,11 @@ internal fun MessageSelectionOverlay(mark: MessageSelectionMark, modifier: Modif
 
 // In alto, al posto del nome della chat: la X per uscire e quanti sono scelti.
 @Composable
-internal fun MessageSelectionHeader(count: Int, onClose: () -> Unit) {
+internal fun MessageSelectionHeader(count: Int, onClose: () -> Unit) =
+    SelectionHeader(if (count == 1) tr(R.string.selezionati_uno) else tr(R.string.selezionati_n, count), onClose)
+
+@Composable
+internal fun SelectionHeader(title: String, onClose: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -81,7 +85,7 @@ internal fun MessageSelectionHeader(count: Int, onClose: () -> Unit) {
             CloseIcon()
         }
         NtnText(
-            if (count == 1) tr(R.string.selezionati_uno) else tr(R.string.selezionati_n, count),
+            title,
             NtnTheme.type.title.copy(fontSize = 22.sp, lineHeight = 28.sp, textAlign = TextAlign.Center),
             Modifier.weight(1f),
             maxLines = 1,
@@ -131,7 +135,7 @@ internal fun MessageSelectionBar(
 }
 
 @Composable
-private fun SelectionAction(label: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
+internal fun SelectionAction(label: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .heightIn(min = 48.dp)

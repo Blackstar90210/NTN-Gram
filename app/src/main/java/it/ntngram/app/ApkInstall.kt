@@ -17,41 +17,55 @@ private const val MAX_NAME = 80
 fun isApk(path: String, mimeType: String): Boolean =
     mimeType.equals(APK_MIME, ignoreCase = true) || path.endsWith(".apk", ignoreCase = true)
 
-// L'APK in attesa di conferma.
+// Un APK in attesa di conferma: da installare (path) o da salvare in Download (onSave).
+class ApkAsk(val name: String, val path: String?, val onSave: () -> Unit = {})
+
 object ApkRequest {
-    private val pending = MutableStateFlow<String?>(null)
-    val path = pending.asStateFlow()
+    private val _pending = MutableStateFlow<ApkAsk?>(null)
+    val pending = _pending.asStateFlow()
 
     fun ask(file: String) {
-        pending.value = file
+        _pending.value = ApkAsk(File(file).name, file)
+    }
+
+    fun askToSave(name: String, onSave: () -> Unit) {
+        _pending.value = ApkAsk(name, null, onSave)
     }
 
     fun clear() {
-        pending.value = null
+        _pending.value = null
     }
+}
+
+// Senza i caratteri invisibili, che possono mascherare un nome.
+internal fun String.withoutHidden(): String = filterNot {
+    it.isISOControl() || it.category == CharCategory.FORMAT ||
+        it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR
 }
 
 // Nome mostrato nell'avviso: senza caratteri invisibili che possono mascherarlo
 // e, se lungo, tagliato all'inizio perché l'estensione resti visibile.
-private fun shownName(path: String): String {
-    val name = File(path).name.filterNot {
-        it.isISOControl() || it.category == CharCategory.FORMAT ||
-            it.category == CharCategory.LINE_SEPARATOR || it.category == CharCategory.PARAGRAPH_SEPARATOR
-    }
+private fun shownName(original: String): String {
+    val name = original.withoutHidden()
     return if (name.length > MAX_NAME) "…" + name.takeLast(MAX_NAME) else name
 }
 
-// L'avviso prima di installare. Poi Android chiede comunque la sua conferma.
+// L'avviso prima di installare o di salvare. Per installare, poi, Android chiede comunque la sua conferma.
 @Composable
 fun ApkInstallDialog() {
     val context = LocalContext.current
-    val pending by ApkRequest.path.collectAsState()
-    pending?.let { path ->
+    val pending by ApkRequest.pending.collectAsState()
+    pending?.let { apk ->
+        val path = apk.path
         NtnDialog(
-            title = tr(R.string.installare_l_app),
-            text = tr(R.string.apk_avviso, shownName(path)),
+            title = tr(if (path != null) R.string.installare_l_app else R.string.salvare_l_app),
+            text = tr(if (path != null) R.string.apk_avviso else R.string.apk_avviso_salva, shownName(apk.name)),
             buttons = listOf(
-                DialogButton(tr(R.string.installa)) { viewFile(context, path, APK_MIME) },
+                if (path != null) {
+                    DialogButton(tr(R.string.installa)) { viewFile(context, path, APK_MIME) }
+                } else {
+                    DialogButton(tr(R.string.salva)) { apk.onSave() }
+                },
                 DialogButton(tr(R.string.annulla)) {},
             ),
             onDismiss = ApkRequest::clear,

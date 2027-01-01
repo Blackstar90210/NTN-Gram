@@ -1,5 +1,6 @@
 package it.ntngram.app
 
+import android.graphics.Rect
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -9,7 +10,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 
 // Decodifica un video un fotogramma alla volta, per gli usi in cui servono le immagini e non uno schermo:
-// gli sticker animati con lo sfondo trasparente e la conversione in GIF.
+// gli sticker animati con lo sfondo trasparente, le GIF della griglia e la conversione in GIF.
 // read mette nel buffer il prossimo pezzo compresso e ne dà il tempo in microsecondi, o null alla fine.
 class FrameDecoder(format: MediaFormat, private val read: (ByteBuffer) -> Long?) : AutoCloseable {
     private val codec: MediaCodec
@@ -104,8 +105,8 @@ class YuvReader {
     private var u = ByteArray(0)
     private var v = ByteArray(0)
 
-    fun read(image: Image, format: MediaFormat) {
-        val crop = image.cropRect
+    // crop: la parte dell'immagine che serve, con angolo in alto a sinistra pari.
+    fun read(image: Image, format: MediaFormat, crop: Rect = image.cropRect) {
         width = crop.width()
         height = crop.height()
         if (pixels.size != width * height) pixels = IntArray(width * height)

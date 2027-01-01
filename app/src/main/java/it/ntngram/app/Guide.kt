@@ -92,20 +92,22 @@ import it.ntngram.app.designsystem.PlayPauseIcon
 import it.ntngram.app.designsystem.PlusIcon
 import it.ntngram.app.designsystem.SectionLabel
 import it.ntngram.app.designsystem.SwitchRow
+import it.ntngram.app.tdlib.LocalFileState
+import it.ntngram.app.tdlib.Media
 
 // La guida alle funzioni meno visibili. Dietro la scheda c'è la lista vera delle chat, con il pulsante di cui
 // si parla in evidenza, oppure un disegno di esempio: la guida non apre chat e non cambia impostazioni.
 
 // Cosa si mette in evidenza.
-internal enum class GuideSpot { Unread, Account, Secret, Saved, Transcribe, Saver, Record, Format, Article, Pinned, Select, Emoji, Managed, Feedback }
+internal enum class GuideSpot { Unread, Account, Secret, Saved, Transcribe, Saver, Record, Format, Article, Pinned, Select, SaveFile, Gifs, Emoji, Managed, Updates, Feedback }
 
 // I pulsanti in basso: la scheda della guida gli sta sopra.
-private val LowSpots = setOf(GuideSpot.Account, GuideSpot.Saved, GuideSpot.Managed, GuideSpot.Record, GuideSpot.Format, GuideSpot.Select)
+private val LowSpots = setOf(GuideSpot.Account, GuideSpot.Saved, GuideSpot.Managed, GuideSpot.Record, GuideSpot.Format, GuideSpot.Select, GuideSpot.Gifs)
 
 // Le righe larghe: l'evidenza ha gli angoli del riquadro invece di essere tonda.
-private val WideSpots = setOf(GuideSpot.Saver, GuideSpot.Secret, GuideSpot.Pinned, GuideSpot.Feedback, GuideSpot.Select)
+private val WideSpots = setOf(GuideSpot.Saver, GuideSpot.Secret, GuideSpot.Pinned, GuideSpot.Updates, GuideSpot.Feedback, GuideSpot.Select, GuideSpot.SaveFile, GuideSpot.Gifs)
 
-internal enum class GuideScene { Chats, Secret, Voice, Record, Format, Article, Pinned, Select, Emoji, Settings, HomeScreen, Glyph, About }
+internal enum class GuideScene { Chats, Secret, Voice, Record, Format, Article, Pinned, Select, SaveFile, Gifs, Emoji, Settings, HomeScreen, Glyph, About }
 
 internal enum class GuideStep(val scene: GuideScene, val spot: GuideSpot?, @StringRes val title: Int, @StringRes val text: Int) {
     Unread(GuideScene.Chats, GuideSpot.Unread, R.string.guida_leggere_titolo, R.string.guida_leggere_testo),
@@ -117,12 +119,15 @@ internal enum class GuideStep(val scene: GuideScene, val spot: GuideSpot?, @Stri
     Article(GuideScene.Article, GuideSpot.Article, R.string.guida_articoli_titolo, R.string.guida_articoli_testo),
     Pinned(GuideScene.Pinned, GuideSpot.Pinned, R.string.guida_fissati_titolo, R.string.guida_fissati_testo),
     Select(GuideScene.Select, GuideSpot.Select, R.string.guida_selezione_titolo, R.string.guida_selezione_testo),
+    SaveFile(GuideScene.SaveFile, GuideSpot.SaveFile, R.string.guida_file_titolo, R.string.guida_file_testo),
+    Gifs(GuideScene.Gifs, GuideSpot.Gifs, R.string.guida_gif_titolo, R.string.guida_gif_testo),
     Emoji(GuideScene.Emoji, GuideSpot.Emoji, R.string.guida_emoji_titolo, R.string.guida_emoji_testo),
     Saved(GuideScene.Chats, GuideSpot.Saved, R.string.guida_appunti_titolo, R.string.guida_appunti_testo),
     Managed(GuideScene.Chats, GuideSpot.Managed, R.string.guida_gestiti_titolo, R.string.guida_gestiti_testo),
     Saver(GuideScene.Settings, GuideSpot.Saver, R.string.risparmio_batteria, R.string.guida_batteria_testo),
     Outside(GuideScene.HomeScreen, null, R.string.guida_fuori_titolo, R.string.guida_fuori_testo),
     Glyph(GuideScene.Glyph, null, R.string.guida_glyph_titolo, R.string.guida_glyph_testo),
+    Updates(GuideScene.About, GuideSpot.Updates, R.string.guida_aggiornamenti_titolo, R.string.guida_aggiornamenti_testo),
     Feedback(GuideScene.About, GuideSpot.Feedback, R.string.guida_feedback_titolo, R.string.guida_feedback_testo),
 }
 
@@ -177,6 +182,8 @@ internal fun Guide(
                 GuideScene.Article -> ArticleScene()
                 GuideScene.Pinned -> PinnedScene()
                 GuideScene.Select -> SelectScene()
+                GuideScene.SaveFile -> SaveFileScene()
+                GuideScene.Gifs -> GifsScene()
                 GuideScene.Emoji -> EmojiScene()
                 GuideScene.Settings -> SettingsScene()
                 GuideScene.HomeScreen -> HomeScreenScene()
@@ -532,6 +539,53 @@ private fun SelectScene() {
     }
 }
 
+// Un file ricevuto e il suo menù, con la voce "Salva".
+@Composable
+private fun SaveFileScene() {
+    val colors = NtnTheme.colors
+    val example = Media(null, 0, null, 0, 0, 0, tr(R.string.guida_file_esempio), "application/pdf", 248_000)
+    Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().padding(16.dp)) {
+        ChatHeader()
+        Spacer(Modifier.height(24.dp))
+        Box(Modifier.background(colors.surface, RoundedCornerShape(20.dp)).padding(12.dp)) {
+            FileRow(example, mapOf(0 to LocalFileState("", false, 0, 0)), mine = false, onDownload = { _, _ -> }, onClick = {})
+        }
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.width(200.dp).background(colors.menu, RoundedCornerShape(24.dp)).padding(vertical = 8.dp)) {
+            listOf(R.string.rispondi, R.string.salva, R.string.inoltra).forEach {
+                Box(
+                    Modifier.fillMaxWidth().then(if (it == R.string.salva) Modifier.guideSpot(GuideSpot.SaveFile) else Modifier).heightIn(min = 48.dp).padding(horizontal = 20.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    NtnText(tr(it), NtnTheme.type.body, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+// Le proprie GIF, con due scelte da togliere.
+@Composable
+private fun GifsScene() {
+    val colors = NtnTheme.colors
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(16.dp)) {
+        SelectionHeader(tr(R.string.gif_n, 2), onClose = {})
+        Spacer(Modifier.height(16.dp))
+        listOf("\uD83C\uDF89", "\uD83D\uDE02", "\uD83D\uDC4B", "\uD83D\uDC31", "\uD83D\uDC4F", "\uD83D\uDE0D").chunked(3).forEachIndexed { row, emojis ->
+            Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                emojis.forEachIndexed { column, emoji ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).background(colors.raised, RoundedCornerShape(12.dp))) {
+                        NtnText(emoji, NtnTheme.type.title.copy(fontSize = 40.sp, lineHeight = 48.sp), Modifier.align(Alignment.Center))
+                        GifCheck(row * 3 + column in setOf(1, 3), Modifier.align(Alignment.TopEnd))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        GifRemoveBar(onRemove = {}, Modifier.guideSpot(GuideSpot.Gifs))
+    }
+}
+
 // Un messaggio con le sue reazioni.
 @Composable
 private fun EmojiScene() {
@@ -580,6 +634,8 @@ private fun AboutScene() {
         LinkRows(listOf(R.string.l_app, R.string.privacy, R.string.licenze).map { LinkRow(tr(it)) {} }, after = 1)
         Spacer(Modifier.height(2.dp))
         LinkRows(listOf(LinkRow(tr(R.string.feedback)) {}), Modifier.guideSpot(GuideSpot.Feedback), before = 3)
+        Spacer(Modifier.height(16.dp))
+        LinkRows(listOf(LinkRow(tr(R.string.cerca_aggiornamenti)) {}), Modifier.guideSpot(GuideSpot.Updates))
     }
 }
 

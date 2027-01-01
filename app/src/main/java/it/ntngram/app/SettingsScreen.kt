@@ -105,6 +105,7 @@ fun SettingsScreen(
     status: TelegramStatus,
     theme: ThemeSetting,
     notifications: NotificationsSetting,
+    onChannel: () -> Unit,
     onBack: () -> Unit,
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.Main) }
@@ -137,7 +138,7 @@ fun SettingsScreen(
         transitionSpec = { pageTransition(forward = targetState.depth >= initialState.depth) },
         label = "impostazioni",
     ) { shown ->
-        val content: @Composable () -> Unit = { SettingsContent(shown, telegram, status, theme, notifications, themeChoice, notificationsOn, privacy, onPrivacyItem = { privacyItem = it }, onPage = { page = it }, onBack = ::goBack) }
+        val content: @Composable () -> Unit = { SettingsContent(shown, telegram, status, theme, notifications, themeChoice, notificationsOn, privacy, onPrivacyItem = { privacyItem = it }, onPage = { page = it }, onChannel = onChannel, onBack = ::goBack) }
         // Le pagine con altre pagine sotto ricordano a che punto erano.
         if (shown.depth < 2) pages.SaveableStateProvider(shown.page.name, content) else content()
     }
@@ -169,6 +170,7 @@ private fun SettingsContent(
     privacy: androidx.compose.runtime.snapshots.SnapshotStateMap<PrivacyItem, Privacy>,
     onPrivacyItem: (PrivacyItem) -> Unit,
     onPage: (SettingsPage) -> Unit,
+    onChannel: () -> Unit,
     onBack: () -> Unit,
 ) {
     val page = place.page
@@ -189,7 +191,7 @@ private fun SettingsContent(
         page == SettingsPage.Shortcuts -> ShortcutsPage(onBack = onBack)
         page == SettingsPage.Forwarding -> ForwardingPage(onBack = onBack)
         page == SettingsPage.Data -> DataPage(telegram, onBack = onBack)
-        page == SettingsPage.About -> AboutPage(onOpen = onPage, onManutenzione = { onPage(SettingsPage.Maintenance) }, onBack = onBack)
+        page == SettingsPage.About -> AboutPage(onOpen = onPage, onChannel = onChannel, onManutenzione = { onPage(SettingsPage.Maintenance) }, onBack = onBack)
         page == SettingsPage.AboutApp -> AboutAppPage(onBack = onBack)
         page == SettingsPage.AboutPrivacy -> AboutPrivacyPage(onBack = onBack)
         page == SettingsPage.AboutLicenses -> AboutLicensesPage(onBack = onBack)
@@ -1029,6 +1031,8 @@ private fun TranscriptionPage(onBack: () -> Unit) {
     val error by transcriber.downloadError.collectAsState()
     val language by transcriber.language.collectAsState()
     val clean by transcriber.clean.collectAsState()
+    val voices = (context.applicationContext as NtnGramApp).voices
+    val voiceText by voices.text.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
     // Il peso sul telefono cambia durante lo scarico: si rilegge a ogni cambio di stato.
     val onDisk = remember(model) { Formatter.formatShortFileSize(context, transcriber.modelBytes()) }
@@ -1049,6 +1053,11 @@ private fun TranscriptionPage(onBack: () -> Unit) {
         SectionLabel("Audio")
         SwitchRow(tr(R.string.pulisci_l_audio), clean, onCheckedChange = transcriber::setClean, subtitle = tr(R.string.volume_uniforme_e_pause_lunghe))
         Hint(tr(R.string.prima_di_trascrivere_porta_il))
+
+        SectionLabel(tr(R.string.testo_allegato))
+        SwitchRow(tr(R.string.mostra_testo_dei_vocali), voiceText, onCheckedChange = voices::setText, subtitle = tr(R.string.scritto_da_altre_app))
+        Hint(tr(R.string.testo_dei_vocali_spiegazione))
+        Hint(tr(R.string.testo_dei_vocali_avviso), NtnTheme.colors.text)
 
         SectionLabel(tr(R.string.modello_scelto))
         GroupedRows(

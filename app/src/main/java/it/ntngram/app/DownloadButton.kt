@@ -23,11 +23,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.ntngram.app.designsystem.NothingRed
 import it.ntngram.app.designsystem.NtnText
 import it.ntngram.app.designsystem.NtnTheme
 import kotlin.math.PI
@@ -118,20 +120,36 @@ fun DotCross(color: Color, modifier: Modifier = Modifier) = DotShape(CROSS, colo
 @Composable
 fun DotProgress(progress: Float, color: Color, modifier: Modifier = Modifier) {
     val shown by animateFloatAsState(progress.coerceIn(0f, 1f), tween(250, easing = LinearEasing), label = "anello")
-    Canvas(modifier.size(48.dp)) {
-        val center = Offset(size.width / 2, size.height / 2)
-        val radius = RING_RADIUS.dp.toPx()
-        val dot = DOT.dp.toPx() / 2
-        for (i in 0 until RING_DOTS) {
-            val angle = 2.0 * PI * i / RING_DOTS
-            val lit = (shown * RING_DOTS - i).coerceIn(0f, 1f)
-            drawCircle(
-                color.copy(alpha = color.alpha * (0.28f + 0.72f * lit)),
-                dot,
-                Offset(center.x + radius * sin(angle).toFloat(), center.y - radius * cos(angle).toFloat()),
-            )
-        }
-        CROSS.forEach { (x, y) -> drawCircle(color, dot, Offset(center.x + x.dp.toPx(), center.y + y.dp.toPx())) }
+    Canvas(modifier.size(48.dp)) { ring(shown, color, RING_RADIUS.dp.toPx(), DOT.dp.toPx() / 2, CROSS, 1f) }
+}
+
+private fun DrawScope.ring(progress: Float, color: Color, radius: Float, dot: Float, mark: DotPoints, markScale: Float) {
+    for (i in 0 until RING_DOTS) {
+        val angle = 2.0 * PI * i / RING_DOTS
+        val lit = (progress * RING_DOTS - i).coerceIn(0f, 1f)
+        drawCircle(
+            color.copy(alpha = color.alpha * (0.28f + 0.72f * lit)),
+            dot,
+            Offset(center.x + radius * sin(angle).toFloat(), center.y - radius * cos(angle).toFloat()),
+        )
+    }
+    mark.forEach { (x, y) -> drawCircle(color, dot, Offset(center.x + (x * markScale).dp.toPx(), center.y + (y * markScale).dp.toPx())) }
+}
+
+// Spunta di 6 punti, già nella misura dell'anello grande.
+private val TICK: DotPoints = listOf(-12f to 0f, -7f to 5f, -2f to 10f, 3f to 5f, 8f to 0f, 13f to -5f)
+
+// Cosa c'è al centro dell'anello grande.
+enum class RingMark { Cancel, Done, Failed }
+
+// Lo stesso anello in un quadrato da 112 dp, per l'aggiornamento dell'app: rosso se si è interrotto.
+@Composable
+fun BigDotProgress(progress: Float, mark: RingMark, modifier: Modifier = Modifier) {
+    val shown by animateFloatAsState(progress.coerceIn(0f, 1f), tween(250, easing = LinearEasing), label = "anello grande")
+    val color = if (mark == RingMark.Failed) NothingRed else NtnTheme.colors.text
+    Canvas(modifier.size(112.dp)) {
+        val done = mark == RingMark.Done
+        ring(shown, color, (RING_RADIUS * 2.4f).dp.toPx(), 3.2.dp.toPx(), if (done) TICK else CROSS, if (done) 1f else 2f)
     }
 }
 

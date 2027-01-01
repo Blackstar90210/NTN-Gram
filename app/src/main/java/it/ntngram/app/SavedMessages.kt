@@ -683,6 +683,8 @@ private fun SavedBoxDialog(
 
     val saver = (context.applicationContext as NtnGramApp).mediaSaver
     val saves by saver.states.collectAsState()
+    val fileSaver = (context.applicationContext as NtnGramApp).fileSaver
+    val savingFiles by fileSaver.saving.collectAsState()
     val paths = pictures.map { files[it.media!!.fileId]?.path }
     LaunchedEffect(paths, saveWhenReady) {
         if (saveWhenReady && paths.none { it == null }) {
@@ -754,7 +756,12 @@ private fun SavedBoxDialog(
                         MediaPreview(message.kind, media, files, onDownload, onClick = ::open, downloadButton = true, fill = true)
                     media != null -> {
                         BoxPanel { FileRow(media, files, mine = false, onDownload = onDownload, onClick = ::open) }
-                        Row { BoxAction(tr(R.string.apri), onClick = ::open) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BoxAction(tr(R.string.apri), onClick = ::open)
+                            if (canSave && sent && goesToDownloads(message.kind, media)) {
+                                BoxAction(tr(if (fileSaver.key(media) in savingFiles) R.string.salvataggio else R.string.salva)) { fileSaver.save(media) }
+                            }
+                        }
                     }
                     label != null -> NtnText(label.uppercase(), type.label, Modifier.padding(horizontal = 8.dp), color = colors.textSecondary)
                 }

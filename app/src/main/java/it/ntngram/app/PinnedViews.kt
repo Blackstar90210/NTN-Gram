@@ -97,7 +97,7 @@ internal fun PinnedBar(items: List<PinnedMessage>, onJump: (Long) -> Unit, onOpe
                     if (items.size == 1) tr(R.string.messaggio_fissato) else tr(R.string.messaggio_fissato_n, turn + 1, items.size),
                     NtnTheme.type.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp), color = colors.textSecondary, maxLines = 1,
                 )
-                NtnText(describe(now.kind, now.text), NtnTheme.type.body.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 1)
+                NtnText(describe(now.kind, now.text, LocalVoiceText.current), NtnTheme.type.body.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 1)
             }
         }
         Box(
@@ -161,7 +161,7 @@ internal fun PinnedPage(
                     NtnText(name, NtnTheme.type.body.copy(fontSize = 17.sp, lineHeight = 23.sp), maxLines = 1)
                     Spacer(Modifier.height(2.dp))
                     NtnText(
-                        formatListTime(message.date) + " · " + describe(message.kind, message.text),
+                        formatListTime(message.date) + " · " + describe(message.kind, message.text, LocalVoiceText.current),
                         NtnTheme.type.bodySmall, color = NtnTheme.colors.textSecondary, maxLines = 2,
                     )
                 }

@@ -9,8 +9,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -467,6 +470,8 @@ fun VoiceBubble(
     onDownload: (Int, Int) -> Unit,
     listenOnce: Boolean = false,
     canTranscribe: Boolean = true,
+    // Un altro pulsante accanto a "Trascrivi", o da solo dove non si trascrive.
+    besides: (@Composable () -> Unit)? = null,
 ) {
     val colors = NtnTheme.colors
     val foreground = if (mine) colors.onInverse else colors.text
@@ -562,14 +567,19 @@ fun VoiceBubble(
         )
     } else if (canTranscribe) {
         Spacer(Modifier.height(12.dp))
-        TranscriptionRow(media, file?.path, mine, onDownload = { onDownload(media.fileId, USER_DOWNLOAD) })
+        TranscriptionRow(media, file?.path, mine, onDownload = { onDownload(media.fileId, USER_DOWNLOAD) }, besides)
+    }
+    if (besides != null && (listenOnce || !canTranscribe)) {
+        Spacer(Modifier.height(8.dp))
+        besides()
     }
     }
 }
 
 // Sotto il vocale: il pulsante "Trascrivi", poi l'avanzamento e il testo.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TranscriptionRow(media: Media, filePath: String?, mine: Boolean, onDownload: () -> Unit) {
+private fun TranscriptionRow(media: Media, filePath: String?, mine: Boolean, onDownload: () -> Unit, besides: (@Composable () -> Unit)?) {
     val transcriber = LocalTranscriber.current
     val results by transcriber.results.collectAsState()
     val model by transcriber.model.collectAsState()
@@ -601,17 +611,14 @@ private fun TranscriptionRow(media: Media, filePath: String?, mine: Boolean, onD
 
     @Composable
     fun Pill(text: String, onClick: () -> Unit) {
-        NtnText(
-            text,
-            small,
-            Modifier
-                .padding(top = 8.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(secondary.copy(alpha = 0.18f))
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            color = foreground,
-        )
+        FlowRow(
+            Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            VoicePill(text, foreground, secondary, onClick = onClick)
+            besides?.invoke()
+        }
     }
 
     when (val result = results[media.transcriptKey]) {
@@ -636,15 +643,21 @@ private fun TranscriptionRow(media: Media, filePath: String?, mine: Boolean, onD
             )
             Pill(tr(R.string.chiudi)) { closed = true }
         }
-        Transcriber.Result.Running -> NtnText(
-            when (val state = model) {
-                is Transcriber.ModelState.Downloading -> tr(R.string.scarico_il_modello, (state.progress * 100).toInt())
-                else -> tr(R.string.trascrivo)
-            },
-            small,
-            Modifier.padding(top = 8.dp),
-            color = secondary,
-        )
+        Transcriber.Result.Running -> {
+            NtnText(
+                when (val state = model) {
+                    is Transcriber.ModelState.Downloading -> tr(R.string.scarico_il_modello, (state.progress * 100).toInt())
+                    else -> tr(R.string.trascrivo)
+                },
+                small,
+                Modifier.padding(top = 8.dp),
+                color = secondary,
+            )
+            if (besides != null) {
+                Spacer(Modifier.height(8.dp))
+                besides()
+            }
+        }
         is Transcriber.Result.Failed -> {
             NtnText(result.message, small, Modifier.padding(top = 8.dp), color = secondary)
             Pill(tr(R.string.riprova)) { start() }
@@ -656,6 +669,24 @@ private fun TranscriptionRow(media: Media, filePath: String?, mine: Boolean, onD
         }
     }
 }
+
+// Un pulsante piccolo sotto il vocale.
+@Composable
+internal fun VoicePill(text: String, foreground: Color, secondary: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    NtnText(
+        text,
+        NtnTheme.type.bodySmall.copy(fontSize = 12.sp),
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(secondary.copy(alpha = 0.18f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        color = foreground,
+    )
+}
+
+// Se mostrare il testo arrivato con i vocali degli altri (Impostazioni › Trascrizione).
+val LocalVoiceText = androidx.compose.runtime.compositionLocalOf { false }
 
 // Il lettore condiviso da tutte le pagine.
 val LocalVoicePlayer = androidx.compose.runtime.staticCompositionLocalOf<VoicePlayer> {

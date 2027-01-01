@@ -54,10 +54,13 @@ import it.ntngram.app.designsystem.NothingRed
 import it.ntngram.app.designsystem.NtnDialog
 import it.ntngram.app.designsystem.NtnText
 import it.ntngram.app.designsystem.NtnTheme
+import it.ntngram.app.designsystem.OutsideIcon
 import it.ntngram.app.designsystem.SectionLabel
 import it.ntngram.app.designsystem.groupShape
 import kotlinx.coroutines.delay
 
+private const val GITHUB = "https://github.com/Blackstar90210/NTN-Gram"
+internal const val CHANNEL = "ntngram"
 internal const val CONTACT = "lucamaiolini@proton.me"
 
 // Un riquadro di testo; le parti tra **doppi asterischi** sono in grassetto.
@@ -80,8 +83,8 @@ private fun TextCard(text: String) {
     }
 }
 
-// Riga con titolo, spiegazione sotto, valore a destra e freccia.
-private data class AboutRow(val title: String, val detail: String? = null, val value: String? = null, val onClick: () -> Unit)
+// Riga con titolo, spiegazione sotto, valore a destra e freccia; "outside" se porta fuori dall'app.
+private data class AboutRow(val title: String, val detail: String? = null, val value: String? = null, val outside: Boolean = false, val onClick: () -> Unit)
 
 @Composable
 private fun AboutRows(rows: List<AboutRow>) {
@@ -107,7 +110,7 @@ private fun AboutRows(rows: List<AboutRow>) {
                     NtnText(it, NtnTheme.type.bodySmall, color = colors.textSecondary, maxLines = 1)
                 }
                 Spacer(Modifier.width(8.dp))
-                ChevronIcon()
+                if (row.outside) OutsideIcon(colors.textSecondary, size = 20.dp) else ChevronIcon()
             }
         }
     }
@@ -166,9 +169,10 @@ private fun AppBadge(onComplete: () -> Unit) {
 
 // Informazioni su NTN-Gram: la scheda dell'app, con quattro pagine e il rimando alla versione.
 @Composable
-internal fun AboutPage(onOpen: (SettingsPage) -> Unit, onManutenzione: () -> Unit, onBack: () -> Unit) {
+internal fun AboutPage(onOpen: (SettingsPage) -> Unit, onChannel: () -> Unit, onManutenzione: () -> Unit, onBack: () -> Unit) {
     val colors = NtnTheme.colors
     val maintenance = (LocalContext.current.applicationContext as NtnGramApp).maintenance
+    val context = LocalContext.current
     val showMaintenance by maintenance.shown.collectAsState()
     SettingsLayout(tr(R.string.informazioni), onBack) {
         Row(Modifier.padding(start = 16.dp, top = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -189,6 +193,15 @@ internal fun AboutPage(onOpen: (SettingsPage) -> Unit, onManutenzione: () -> Uni
                 AboutRow(tr(R.string.privacy), tr(R.string.dati_notifiche_e_cancellazione)) { onOpen(SettingsPage.AboutPrivacy) },
                 AboutRow(tr(R.string.licenze), tr(R.string.componenti_di_terzi)) { onOpen(SettingsPage.AboutLicenses) },
                 AboutRow(tr(R.string.feedback), tr(R.string.feedback_riga)) { onOpen(SettingsPage.AboutFeedback) },
+            ),
+        )
+        SectionLabel(tr(R.string.seguici))
+        AboutRows(
+            listOf(
+                AboutRow("GitHub", tr(R.string.si_apre_nel_browser), outside = true) {
+                    if (!openExternal(context, GITHUB)) longToast(context, tr(R.string.github_non_si_apre))
+                },
+                AboutRow(tr(R.string.canale_telegram), tr(R.string.canale_telegram_riga, "@$CHANNEL"), onClick = onChannel),
             ),
         )
         SectionLabel(tr(R.string.versione))

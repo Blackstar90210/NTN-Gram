@@ -573,6 +573,10 @@ fun ConversationScreen(
         if (actions.canCopy && message.text.isNotBlank() && message.kind != ContentKind.Sticker) add(MenuItem(tr(R.string.copia)) { copyToClipboard(context, message.text) })
         val url = message.links.firstOrNull { it.kind == LinkKind.Url }?.target ?: message.preview?.url
         if (actions.canCopy && url != null) add(MenuItem(tr(R.string.copia_link)) { copyToClipboard(context, url) })
+        // canCopy è falso dove Telegram vieta di salvare e nelle chat segrete.
+        if (actions.canCopy && message.sendState == SendState.Sent && goesToDownloads(message.kind, message.media)) {
+            add(MenuItem(tr(R.string.salva)) { (context.applicationContext as NtnGramApp).fileSaver.save(message.media!!) })
+        }
         if (actions.canForward && message.sendState == SendState.Sent) {
             add(MenuItem(tr(R.string.inoltra)) { forwarding = selectable(message).map { it.id } })
         }
@@ -751,6 +755,7 @@ fun ConversationScreen(
             load = { query -> if (query.isBlank()) conversation.savedGifs() else conversation.searchGifs(query) },
             files = files,
             onDownload = onDownload,
+            onRemove = conversation::removeSavedGifs,
             onPick = { gif ->
                 conversation.sendGif(gif, (mode as? ComposerMode.Reply)?.message?.id)
                 mode = ComposerMode.New
@@ -1044,7 +1049,7 @@ fun ConversationScreen(
                                 checked = ids.any { it.id in selected },
                                 description = listOfNotNull(
                                     if (message.outgoing) tr(R.string.tu) else message.senderName,
-                                    describe(message.kind, message.text),
+                                    describe(message.kind, message.text, LocalVoiceText.current, message.outgoing),
                                     formatHour(message.date),
                                 ).joinToString(", "),
                                 onToggle = if (ids.isEmpty()) null else { { toggleSelection(message) } },
@@ -1839,7 +1844,7 @@ private fun MessageBlock(
                             if (reply.senderName.isNotEmpty()) {
                                 NtnText(reply.senderName.uppercase(), type.label.copy(fontSize = 11.sp), color = foreground, maxLines = 1)
                             }
-                            NtnText(describe(reply.kind, reply.text), type.bodySmall.copy(fontSize = 13.sp), color = secondary, maxLines = 1)
+                            NtnText(describe(reply.kind, reply.text, LocalVoiceText.current), type.bodySmall.copy(fontSize = 13.sp), color = secondary, maxLines = 1)
                         }
                     }
                     val media = message.media
@@ -1849,7 +1854,15 @@ private fun MessageBlock(
                     val label = if (media == null && article == null) message.kind.label() else null
                     // Il nome del file è già nella riga del documento: qui va solo la didascalia.
                     // Il testo di uno sticker è la sua emoji: con il disegno davanti non serve.
-                    val body = if (bare || article != null || message.kind == ContentKind.File && message.text == media?.fileName) "" else message.text
+                    // Il testo di un vocale nascosto dalle impostazioni si apre con il suo pulsante.
+                    val hidden = hidesVoiceText(message.kind, message.text, LocalVoiceText.current, message.outgoing)
+                    var opened by rememberSaveable(message.id) { mutableStateOf(false) }
+                    val body = if (bare || article != null || hidden && !opened || message.kind == ContentKind.File && message.text == media?.fileName) "" else message.text
+                    val textButton: (@Composable () -> Unit)? = if (hidden) {
+                        { VoicePill(tr(if (opened) R.string.nascondi_il_testo else R.string.mostra_il_testo), foreground, secondary) { opened = !opened } }
+                    } else {
+                        null
+                    }
                     val hasAttachment = media != null || article != null || label != null
                     val hasReply = message.reply != null
                     val hasBody = body.isNotBlank()
@@ -1908,7 +1921,7 @@ private fun MessageBlock(
                                 roundVideo -> SecretNoteTile(message, onOpenSecret, timePill)
                                 message.secret != null -> SecretTile(message, onOpenSecret)
                                 media != null && message.kind == ContentKind.Voice ->
-                                    VoiceBubble(media, files, player, mine, onPlay = { path -> onPlayVoice(media, path) }, onDownload = onDownload, listenOnce = message.listenOnce, canTranscribe = state.secret == null)
+                                    VoiceBubble(media, files, player, mine, onPlay = { path -> onPlayVoice(media, path) }, onDownload = onDownload, listenOnce = message.listenOnce, canTranscribe = state.secret == null, besides = textButton)
                                 media != null && bare -> {
                                     val name = "Sticker " + message.text
                                     Box {
@@ -2395,7 +2408,7 @@ private fun ModeStrip(mode: ComposerMode, onCancel: () -> Unit) {
         Column(Modifier.weight(1f)) {
             NtnText(label.uppercase(), NtnTheme.type.label.copy(fontSize = 11.sp), maxLines = 1)
             NtnText(
-                describe(message.kind, message.text),
+                describe(message.kind, message.text, LocalVoiceText.current, message.outgoing),
                 NtnTheme.type.bodySmall,
                 color = colors.textSecondary,
                 maxLines = 1,

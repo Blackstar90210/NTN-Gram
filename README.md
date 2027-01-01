@@ -109,14 +109,14 @@ Tocca un'immagine per ingrandirla. Le schermate sono ricostruite dal codice dell
 - **Contenuti protetti**: dove Telegram li protegge, niente screenshot, «Copia» e «Copia link».
 - **Messaggi fissati**: in cima alla chat, con l'elenco completo; si fissano e si tolgono tenendo premuto.
 - **Gruppi con argomenti**: ogni argomento ha i suoi messaggi da leggere e le sue notifiche.
-- **Foto, video, file e GIF**: album, invio di più file con anteprima e didascalia, download automatico da regolare, salvataggio nella Galleria. Invii e download continuano anche fuori dall'app.
+- **Foto, video, file e GIF**: album, invio di più file con anteprima e didascalia, download automatico da regolare, salvataggio nella Galleria. PDF, ZIP e altri file si salvano in Download. Le GIF si muovono già mentre le scegli, e quelle che non vuoi più si tolgono anche in gruppo. Invii e download continuano anche fuori dall'app.
 - **Foto e video da vedere una volta o a tempo**, da ricevere e da inviare nelle chat private.
-- **Vocali e videomessaggi**: registrazione e ascolto, anche una volta sola. I vocali partono uno dopo l'altro, a 1×, 1,5× o 2×, e si comandano dalla notifica.
+- **Vocali e videomessaggi**: registrazione e ascolto, anche una volta sola. I vocali partono uno dopo l'altro, a 1×, 1,5× o 2×, e si comandano dalla notifica. Il testo che altre app allegano ai vocali resta nascosto finché non tocchi «Mostra il testo».
 - **Sticker**: fermi e animati, con recenti, preferiti, pacchetti e ricerca.
 - **Bot**: avvio, pulsanti, tastiera e comandi.
 - **Risparmio batteria**: un interruttore ferma download automatici, animazioni e Glyph.
 - **Guida alle funzioni**: compare quando apri l'app, finché non scegli «Non chiedere più».
-- **Aggiornamenti**: in Informazioni, «Cerca aggiornamenti» controlla se c'è una versione nuova, la scarica e la installa.
+- **Aggiornamenti**: in Informazioni, «Cerca aggiornamenti» controlla se c'è una versione nuova, la scarica mostrando a che punto è e la installa.
 - **Lingue**: italiano, inglese, francese, spagnolo, tedesco e hindi. Tema chiaro e scuro.
 
 </details>
@@ -178,7 +178,7 @@ Le chat restano sul telefono, in un database cifrato. L'app parla con Telegram e
 - Fotocamera e microfono si accendono solo mentre si registra.
 - Nei canali Telegram mostra i suoi messaggi sponsorizzati e riceve quali sono stati visti, toccati o segnalati.
 - I bot sono gestiti da chi li ha creati e ricevono ciò che gli mandi.
-- "Esci" cancella dal telefono database, bozze e chiave dell'account da cui esci, e tutte le trascrizioni. Le foto salvate nella Galleria restano.
+- "Esci" cancella dal telefono database, bozze e chiave dell'account da cui esci, e tutte le trascrizioni. Quello che hai salvato nella Galleria o in Download resta.
 
 L'informativa completa, con il contatto per la privacy, è nell'app, in "Informazioni su NTN-Gram".
 
@@ -367,14 +367,14 @@ Tap an image to enlarge it. The screens are recreated from the app's code: they 
 - **Protected content**: where Telegram protects it, no screenshots, “Copy” or “Copy link”.
 - **Pinned messages**: at the top of the chat, with the full list; touch and hold a message to pin or unpin it.
 - **Groups with topics**: each topic has its own unread messages and notifications.
-- **Photos, videos, files and GIFs**: albums, sending several files with a preview and caption, adjustable automatic downloads, saving to the Gallery. Uploads and downloads continue outside the app.
+- **Photos, videos, files and GIFs**: albums, sending several files with a preview and caption, adjustable automatic downloads, saving to the Gallery. PDFs, ZIPs and other files are saved to Downloads. GIFs already move while you choose, and you can remove the ones you no longer want, several at a time. Uploads and downloads continue outside the app.
 - **View-once and timed photos and videos**, received and sent in private chats.
-- **Voice and video messages**: recording and playback, including play-once. Voice messages play one after another, at 1×, 1.5× or 2×, with controls in the notification.
+- **Voice and video messages**: recording and playback, including play-once. Voice messages play one after another, at 1×, 1.5× or 2×, with controls in the notification. Text that other apps attach to voice messages stays hidden until you tap “Show text”.
 - **Stickers**: static and animated, with recents, favorites, packs and search.
 - **Bots**: start, buttons, keyboard and commands.
 - **Battery saver**: one switch stops automatic downloads, animations and the Glyph.
 - **Feature guide**: it appears when you open the app, until you choose “Don't ask again”.
-- **Updates**: in About, “Check for updates” looks for a new version, downloads it and installs it.
+- **Updates**: in About, “Check for updates” looks for a new version, downloads it while showing the progress, and installs it.
 - **Languages**: Italian, English, French, Spanish, German and Hindi. Light and dark theme.
 
 </details>
@@ -436,7 +436,7 @@ Your chats stay on your phone, in an encrypted database. The app talks to Telegr
 - The camera and microphone are on only while you are recording.
 - In channels, Telegram shows its own sponsored messages and is told which ones were viewed, tapped or reported.
 - Bots are run by the people who created them, and they receive what you send them.
-- Signing out deletes the database, drafts and key of the account you leave, and all transcripts, from your phone. Photos saved to the Gallery stay there.
+- Signing out deletes the database, drafts and key of the account you leave, and all transcripts, from your phone. Anything you saved to the Gallery or Downloads stays there.
 
 The full privacy notice, with the privacy contact, is in the app, under “About NTN-Gram”.
 

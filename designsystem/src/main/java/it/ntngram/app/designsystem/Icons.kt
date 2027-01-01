@@ -294,8 +294,8 @@ private val Sheets = lines(listOf(8f to 8f, 20f to 8f, 20f to 20f, 8f to 20f, 8f
 
 // Angolo dei pulsanti dei bot: freccia verso fuori (apre un link) e due fogli (copia un testo).
 @Composable
-fun OutsideIcon(color: Color = NtnTheme.colors.text, modifier: Modifier = Modifier) =
-    StrokeIcon(Outside, color, 13.dp, 2f, modifier)
+fun OutsideIcon(color: Color = NtnTheme.colors.text, modifier: Modifier = Modifier, size: Dp = 13.dp) =
+    StrokeIcon(Outside, color, size, 2f, modifier)
 
 @Composable
 fun CopyIcon(color: Color = NtnTheme.colors.text, modifier: Modifier = Modifier) =

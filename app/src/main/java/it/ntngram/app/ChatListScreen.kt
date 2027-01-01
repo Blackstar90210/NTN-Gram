@@ -364,7 +364,10 @@ fun ChatRow(
 ) {
     val colors = NtnTheme.colors
     val type = NtnTheme.type
-    val last = chat.lastMessage
+    val voiceText = LocalVoiceText.current || chat.kind == ChatKind.Saved
+    val last = chat.lastMessage?.let {
+        if (hidesVoiceText(it.kind, it.text, voiceText, it.outgoing)) it.copy(text = "", styles = emptyList()) else it
+    }
     Row(
         modifier
             .fillMaxWidth()

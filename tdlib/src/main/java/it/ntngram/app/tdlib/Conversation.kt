@@ -1,5 +1,9 @@
 package it.ntngram.app.tdlib
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -97,7 +101,10 @@ class GifItem internal constructor(
     // Solo per i risultati della ricerca: la GIF si invia tramite il bot di ricerca.
     internal val queryId: Long = 0,
     internal val resultId: String = "",
-)
+) {
+    // È una delle proprie, non un risultato della ricerca.
+    val saved: Boolean get() = queryId == 0L
+}
 
 // Una persona del gruppo che si può menzionare scrivendo @.
 data class MentionCandidate(val userId: Long, val name: String, val username: String?)
@@ -658,6 +665,18 @@ class Conversation internal constructor(
     // Le GIF salvate dell'utente, le più recenti per prime.
     suspend fun savedGifs(): List<GifItem> =
         client().query(TdApi.GetSavedAnimations()).animations.map { it.toGif("salvata-${it.animation.id}", 0, "") }
+
+    // Toglie delle GIF da quelle salvate, su tutti i dispositivi dell'account. Le richieste partono tutte subito:
+    // riaprendo la schermata mentre Telegram risponde, le GIF tolte non ci sono già più.
+    suspend fun removeSavedGifs(gifs: List<GifItem>) {
+        coroutineScope {
+            gifs.map { gif ->
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    client().query(TdApi.RemoveSavedAnimation(TdApi.InputFileId(gif.animation.animation.id)))
+                }
+            }.awaitAll()
+        }
+    }
 
     // Cerca GIF con il bot di Telegram per le GIF, lo stesso delle app ufficiali.
     suspend fun searchGifs(query: String): List<GifItem> {

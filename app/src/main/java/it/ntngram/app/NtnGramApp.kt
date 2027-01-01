@@ -207,4 +207,5 @@ class NtnGramApp : Application() {
     }
 
     val mediaSaver: MediaSaver by lazy { MediaSaver(this) }
+    val fileSaver: FileSaver by lazy { FileSaver(this) }
 }

@@ -409,6 +409,14 @@ private fun SignedIn(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus)
                 .onFailure { longToast(context, tr(R.string.botfather_non_trovato)) }
         }
     }
+    // Il canale di NTN-Gram, da Informazioni; "indietro" riporta lì.
+    fun openChannel() {
+        scope.launch {
+            runCatching { telegram.publicChat(CHANNEL) }
+                .onSuccess { showChat(it) }
+                .onFailure { longToast(context, tr(R.string.canale_telegram_non_trovato)) }
+        }
+    }
     // Un risultato della ricerca: nei gruppi con argomenti si apre l'argomento del messaggio, non la lista.
     fun openFound(chat: Long, message: Long, topic: Int) {
         scope.launch {
@@ -611,6 +619,7 @@ private fun SignedIn(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus)
     LaunchedEffect(showSearch) { if (!showSearch) pages.removeState(KEEP_SEARCH) }
     LaunchedEffect(showArchive) { if (!showArchive) pages.removeState(KEEP_ARCHIVE) }
     LaunchedEffect(topicsId) { if (topicsId == null) pages.removeState(KEEP_TOPICS) }
+    LaunchedEffect(showAccount) { if (!showAccount) pages.removeState(KEEP_SETTINGS) }
     // Aprendo la chat dalla gestione, "indietro" ritrova la pagina com'era; chiusa la gestione si dimentica.
     var keptManaged by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(managed) {
@@ -657,6 +666,7 @@ private fun SignedIn(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus)
     val barHeight = topInset + with(density) { 72.dp.roundToPx() }
     val voiceBar = voicePlayer.fileId != null
     val barShown by animateFloatAsState(if (voiceBar) 1f else 0f, tween(280, easing = PageEasing), label = "barra vocale")
+    val voiceText by app.voices.text.collectAsState()
     CompositionLocalProvider(
         LocalFiles provides filesState,
         LocalDownload provides app.transfers::download,
@@ -666,6 +676,7 @@ private fun SignedIn(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus)
         LocalVoicePlayer provides voicePlayer,
         LocalOffline provides offline,
         LocalTranscriber provides app.transcriber,
+        LocalVoiceText provides voiceText,
         LocalGuideSpots provides if (guideOpen) guideSpots else null,
     ) {
         Box(Modifier.fillMaxSize().background(NtnTheme.colors.background)) {
@@ -852,6 +863,7 @@ private fun SignedIn(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus)
                             status,
                             app.theme,
                             app.notificationsSetting,
+                            onChannel = ::openChannel,
                             onBack = { showAccount = false },
                         )
                         Screen.NewChat -> NewChatScreen(
@@ -957,6 +969,7 @@ private fun SignedIn(app: NtnGramApp, slot: AccountSlot, status: TelegramStatus)
 private const val KEEP_ARCHIVE = "archivio"
 private const val KEEP_SEARCH = "ricerca"
 private const val KEEP_TOPICS = "argomenti"
+private const val KEEP_SETTINGS = "impostazioni"
 
 private fun managedKey(id: Long) = "gestione $id"
 
@@ -966,7 +979,7 @@ private sealed class Screen(val depth: Int, val keep: String? = null) {
     data object Home : Screen(0, "home")
     data object Archive : Screen(1, KEEP_ARCHIVE)
     data object Search : Screen(1, KEEP_SEARCH)
-    data object Settings : Screen(1)
+    data object Settings : Screen(1, KEEP_SETTINGS)
     data object NewChat : Screen(1)
     data class Managed(val id: Long, val bot: Boolean) : Screen(1, managedKey(id))
     data object Share : Screen(2)
